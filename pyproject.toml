@@ -211,6 +211,12 @@ unused-type-ignore-comment = "error"           # default warn
 useless-overload-body = "error"                # default warn
 
 [[tool.ty.overrides]]
+include = ["src/language_tool_python/_internals/compat.py"]
+
+[tool.ty.overrides.rules]
+unused-ignore-comment = "ignore" # tomli is installed on py < 3.11 and so, ignore on import-not-found trigger an alert
+
+[[tool.ty.overrides]]
 include = ["tests/**"]
 
 [tool.ty.overrides.rules]
