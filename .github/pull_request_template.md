@@ -1,7 +1,7 @@
 # An appropriate title for your pull request, describing the change in a few words
 
 ## Why the pull request was made
-Describe why the pull request was made, what problem it solves, and how it improves the project. 
+Describe why the pull request was made, what problem it solves, and how it improves the project.
 If there is an issue related to this pull request, please link it here.
 
 ## Summary of changes
