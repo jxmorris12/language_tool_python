@@ -186,7 +186,7 @@ def _get_zip_hash(version_name: str) -> str | None:
         (_EXPECTED_DOWNLOAD_SHA256.get(version_name), f"manifest:{version_name}"),
     )
     for checksum, source in configured:
-        if checksum is not None:
+        if checksum is not None and checksum != "":
             normalized = checksum.strip().lower()
             if not re.fullmatch(r"[0-9a-f]{64}", normalized):
                 err = f"Invalid SHA-256 checksum configured by {source}."
@@ -536,7 +536,7 @@ class LocalLanguageTool(ABC):
         :raises FileNotFoundError: If the LanguageTool version directory is not found.
         """
         jar_dir_path = os.environ.get(_LTP_JAR_DIR_PATH_ENV_VAR)
-        if jar_dir_path is not None:
+        if jar_dir_path is not None and jar_dir_path != "":
             logger.debug("Using LanguageTool directory from env: %s", jar_dir_path)
             return Path(jar_dir_path)
 
@@ -766,7 +766,7 @@ class ReleaseLocalLanguageTool(LocalLanguageTool):
 
         # Use the env var to the jar directory if it is defined
         # otherwise look in the download directory
-        if os.environ.get(_LTP_JAR_DIR_PATH_ENV_VAR) is not None:
+        if os.environ.get(_LTP_JAR_DIR_PATH_ENV_VAR, "") != "":
             return
 
         if self not in self.get_installed_versions():
@@ -905,7 +905,7 @@ class SnapshotLocalLanguageTool(LocalLanguageTool):
 
         # Use the env var to the jar directory if it is defined
         # otherwise look in the download directory
-        if os.environ.get(_LTP_JAR_DIR_PATH_ENV_VAR) is not None:
+        if os.environ.get(_LTP_JAR_DIR_PATH_ENV_VAR, "") != "":
             return
 
         if self not in self.get_installed_versions():

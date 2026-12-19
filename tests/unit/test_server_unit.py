@@ -277,6 +277,23 @@ class TestLanguageToolConstructorValidation:
         ):
             assert lt.host == explicit_host
 
+    def test_empty_new_spellings_ignored_with_remote_server(self) -> None:
+        """An empty new_spellings list is accepted with a remote server."""
+        with (
+            patch.object(LanguageTool, "_get_languages", return_value=_LANGUAGES),
+            LanguageTool("en", remote_server="http://fake/", new_spellings=[]) as lt,
+        ):
+            assert lt._new_spellings is None
+
+    def test_empty_config_uses_server_defaults(self) -> None:
+        """An empty config is treated as no config."""
+        with (
+            patch.object(LanguageTool, "_start_server_on_free_port"),
+            patch.object(LanguageTool, "_get_languages", return_value=_LANGUAGES),
+            LanguageTool("en", config={}) as lt,
+        ):
+            assert lt._config is None
+
 
 class TestLanguageToolDel:
     """Tests for __del__ resource warning."""
@@ -532,6 +549,13 @@ class TestLanguageToolClose:
             lt.close()
         mock_unreg.assert_called_once()
 
+    def test_close_does_not_unregister_empty_spellings(self) -> None:
+        """_unregister_spellings() is not called when there is nothing to remove."""
+        lt = _bare_lt(_new_spellings_persist=False, _new_spellings=[])
+        with patch.object(lt, "_unregister_spellings") as mock_unreg:
+            lt.close()
+        mock_unreg.assert_not_called()
+
 
 class TestLanguageToolCheck:
     """Tests for check() error branches."""
@@ -631,6 +655,15 @@ class TestCreateParams:
         assert params.get("level") == "picky"
         assert params.get("username") == "user@test"
         assert params.get("apiKey") == "key123"
+
+    def test_empty_premium_credentials_not_included(self) -> None:
+        """Empty premium credentials are not sent to the server."""
+        lt = _bare_lt(_premium_username="", _premium_key="")
+        with patch.object(lt, "_get_languages", return_value=_LANGUAGES):
+            params = lt._create_params("hello")
+
+        assert "username" not in params
+        assert "apiKey" not in params
 
     def test_enabled_rules_categories_and_enabled_only_included(self) -> None:
         """Enabled rules, enabled-only, and category params are included when set."""
