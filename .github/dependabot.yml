@@ -18,20 +18,6 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: "pre-commit"
-    directory: "/"
-    schedule:
-      interval: "monthly"
-    cooldown:
-      default-days: 14
-    commit-message:
-      prefix: "chore"
-      include: "scope"
-    groups:
-      pre-commit-hooks:
-        patterns:
-          - "*"
-
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
