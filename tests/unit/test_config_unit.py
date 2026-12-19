@@ -235,7 +235,7 @@ class TestEncodeConfig:
 class TestLanguageToolConfig:
     """Tests for the LanguageToolConfig class."""
 
-    @pytest.fixture()  # noqa: PT001  # bare @pytest.fixture resolves to Any under mypy strict here
+    @pytest.fixture()  # noqa: PT001  # @pytest.fixture resolves to Any
     def make_config(
         self,
     ) -> Iterator[Callable[[Mapping[str, ConfigValue]], LanguageToolConfig]]:
