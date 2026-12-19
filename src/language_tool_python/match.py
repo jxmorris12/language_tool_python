@@ -371,7 +371,7 @@ class Match:  # noqa: PLW1641  # Doesn't implement hash because it's mutable
             raise ValueError(err)
         if index < 0 or index >= len(self.replacements):
             err = (
-                f"This Match's suggestions are numbered from 0"
+                f"This Match's suggestions are numbered from 0 "
                 f"to {len(self.replacements) - 1}"
             )
             raise ValueError(err)

@@ -381,13 +381,13 @@ class TestSelectReplacement:
     def test_negative_index_raises(self) -> None:
         """A negative index raises ValueError."""
         m = _make_match()
-        with pytest.raises(ValueError, match="numbered from 0"):
+        with pytest.raises(ValueError, match="numbered from 0 to "):
             m.select_replacement(-1)
 
     def test_out_of_bounds_raises(self) -> None:
         """An out-of-range index raises ValueError."""
         m = _make_match()
-        with pytest.raises(ValueError, match="numbered from 0"):
+        with pytest.raises(ValueError, match="numbered from 0 to "):
             m.select_replacement(99)
 
     def test_no_replacements_raises(self) -> None:
