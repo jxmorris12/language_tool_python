@@ -298,7 +298,8 @@ def get_text(
     """
     with open(filename, encoding=encoding) as f:  # noqa: PTH123  # Need to use classic open() here to support file descriptors
         return "".join(
-            "\n" if (ignore and re.match(ignore, line)) else line for line in f
+            "\n" if (ignore is not None and re.match(ignore, line)) else line
+            for line in f
         )
 
 
@@ -348,7 +349,7 @@ def get_input_text(filename: str, args: CliArgs) -> str:
     if filename == "-":
         stdin = cast("TextIO", sys.stdin)
         raw = stdin.read()
-        if args.ignore_lines:
+        if args.ignore_lines is not None:
             return "".join(
                 "\n" if re.match(args.ignore_lines, line) else line
                 for line in raw.splitlines(keepends=True)

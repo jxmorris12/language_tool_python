@@ -121,7 +121,7 @@ def parse_url(url_str: str) -> str:
             )
 
     parsed = urllib.parse.urlparse(stripped)
-    if not parsed.hostname:
+    if parsed.hostname is None:
         err = f"The URL {stripped!r} must include a host."
         raise ValueError(err)
 

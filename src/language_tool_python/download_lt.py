@@ -186,7 +186,7 @@ def _get_zip_hash(version_name: str) -> str | None:
         (_EXPECTED_DOWNLOAD_SHA256.get(version_name), f"manifest:{version_name}"),
     )
     for checksum, source in configured:
-        if checksum:
+        if checksum is not None:
             normalized = checksum.strip().lower()
             if not re.fullmatch(r"[0-9a-f]{64}", normalized):
                 err = f"Invalid SHA-256 checksum configured by {source}."
@@ -274,7 +274,7 @@ def _confirm_java_compatibility(
     :raises SystemError: If the detected Java version is less than the required version.
     """
     java_path = which("java")
-    if not java_path:
+    if java_path is None:
         err = (
             "No java install detected. Please install java to use language-tool-python."
         )
@@ -301,7 +301,7 @@ def _confirm_java_compatibility(
     # and others show '1.14.0.1'
     # (with a leading 1). We want to support both.
     # (See https://softwareengineering.stackexchange.com/questions/175075/why-is-java-version-1-x-referred-to-as-java-x)
-    if is_old_version:
+    if bool(is_old_version):
         if (
             major_version == 1
             and minor_version < _MIN_JAVA_VERSION_FOR_OLD_LANGUAGE_TOOL
@@ -536,7 +536,7 @@ class LocalLanguageTool(ABC):
         :raises FileNotFoundError: If the LanguageTool version directory is not found.
         """
         jar_dir_path = os.environ.get(_LTP_JAR_DIR_PATH_ENV_VAR)
-        if jar_dir_path:
+        if jar_dir_path is not None:
             logger.debug("Using LanguageTool directory from env: %s", jar_dir_path)
             return Path(jar_dir_path)
 
@@ -601,7 +601,7 @@ class LocalLanguageTool(ABC):
             file cannot be found.
         """
         java_path_str = which("java")
-        if not java_path_str:
+        if java_path_str is None:
             err = "can't find Java"
             raise JavaError(err)
         java_path = Path(java_path_str)
@@ -766,7 +766,7 @@ class ReleaseLocalLanguageTool(LocalLanguageTool):
 
         # Use the env var to the jar directory if it is defined
         # otherwise look in the download directory
-        if os.environ.get(_LTP_JAR_DIR_PATH_ENV_VAR):
+        if os.environ.get(_LTP_JAR_DIR_PATH_ENV_VAR) is not None:
             return
 
         if self not in self.get_installed_versions():
@@ -905,7 +905,7 @@ class SnapshotLocalLanguageTool(LocalLanguageTool):
 
         # Use the env var to the jar directory if it is defined
         # otherwise look in the download directory
-        if os.environ.get(_LTP_JAR_DIR_PATH_ENV_VAR):
+        if os.environ.get(_LTP_JAR_DIR_PATH_ENV_VAR) is not None:
             return
 
         if self not in self.get_installed_versions():

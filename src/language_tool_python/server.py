@@ -263,10 +263,10 @@ class LanguageTool:
         self._server = None
         self._proxies = proxies
         self._session = requests.Session()
-        if proxies:
+        if proxies is not None:
             self._session.proxies.update(proxies)
 
-        if remote_server and config is not None:
+        if remote_server is not None and config is not None:
             err = "Cannot use both remote_server and config parameters."
             raise ValueError(err)
 
@@ -277,7 +277,7 @@ class LanguageTool:
             )
             raise ValueError(err)
 
-        self._config = LanguageToolConfig(config) if config else None
+        self._config = LanguageToolConfig(config) if config is not None else None
 
         if remote_server is not None:
             self._remote = True
@@ -293,7 +293,7 @@ class LanguageTool:
             except ValueError:
                 language = FAILSAFE_LANGUAGE
         self._language = LanguageTag(language, self._get_languages())
-        if new_spellings:
+        if new_spellings is not None:
             self._new_spellings = new_spellings
             self._register_spellings()
         self._mother_tongue = mother_tongue
@@ -384,7 +384,7 @@ class LanguageTool:
         self._session.close()
         if self._remote is not True and self._server_is_alive():
             self._terminate_server()
-        if not self._new_spellings_persist and self._new_spellings:
+        if not self._new_spellings_persist and self._new_spellings is not None:
             self._unregister_spellings()
             self._new_spellings = []
 
@@ -469,7 +469,7 @@ class LanguageTool:
             raise ValueError(err)
         self._proxies = proxies
         self._session.proxies.clear()
-        if proxies:
+        if proxies is not None:
             self._session.proxies.update(proxies)
 
     @property
@@ -825,9 +825,9 @@ class LanguageTool:
             params["preferredVariants"] = ",".join(self._preferred_variants)
         if self._picky:
             params["level"] = "picky"
-        if self._premium_username:
+        if self._premium_username is not None:
             params["username"] = self._premium_username
-        if self._premium_key:
+        if self._premium_key is not None:
             params["apiKey"] = self._premium_key
         return params
 
