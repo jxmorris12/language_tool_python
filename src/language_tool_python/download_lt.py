@@ -323,7 +323,7 @@ def _confirm_java_compatibility(
     ):
         err = (
             f"Detected java {major_version}.{minor_version}. LanguageTool "
-            f"requiresJava >= 17 for version {language_tool_version}."
+            f"requires Java >= 17 for version {language_tool_version}."
         )
         raise SystemError(err)
 
