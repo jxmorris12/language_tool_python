@@ -233,10 +233,10 @@ class RulesAction(argparse.Action):
     @override
     def __call__(
         self,
-        parser: argparse.ArgumentParser,  # noqa: ARG002  # no '_' to be complient with parent method
+        parser: argparse.ArgumentParser,  # noqa: ARG002  # no '_' to be compliant with parent method
         namespace: argparse.Namespace,
         values: str | Sequence[object] | None,
-        option_string: str | None = None,  # noqa: ARG002  # no '_' to be complient with parent method
+        option_string: str | None = None,  # noqa: ARG002  # no '_' to be compliant with parent method
     ) -> None:
         """Update the namespace rule set when the action is triggered.
 
