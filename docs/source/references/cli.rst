@@ -25,7 +25,7 @@ Options
    * - ``FILE [FILE ...]``
      - One or more plain-text files to check. Use ``-`` to read from stdin.
    * - ``-c, --encoding ENCODING``
-     - Input file encoding (default: system locale).
+     - Input file encoding (default: UTF-8).
    * - ``-l, --language CODE``
      - BCP 47 language code to use (e.g. ``en-US``, ``de-DE``). Pass ``auto`` for
        automatic language detection.
