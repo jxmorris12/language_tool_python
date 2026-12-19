@@ -481,6 +481,21 @@ class TestGetDirectoryPath:
         lt = _dl.ReleaseLocalLanguageTool("6.8")
         assert lt.get_directory_path() == lt_dir
 
+    def test_env_var_takes_precedence(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        """LTP_JAR_DIR_PATH is used instead of the download folder when set."""
+        custom_dir = tmp_path / "custom"
+        custom_dir.mkdir()
+        jar = custom_dir / "languagetool-server.jar"
+        jar.touch()
+        (tmp_path / "LanguageTool-6.8").mkdir()
+        monkeypatch.setenv("LTP_PATH", str(tmp_path))
+        monkeypatch.setenv("LTP_JAR_DIR_PATH", str(custom_dir))
+        lt = _dl.ReleaseLocalLanguageTool("6.8")
+        assert lt.get_directory_path() == custom_dir
+        assert lt.get_jar_path() == jar
+
 
 class TestGetJarPath:
     """Tests for LocalLanguageTool.get_jar_path()."""
