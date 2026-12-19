@@ -60,7 +60,8 @@ try:
     # If the package is not installed in the environment,
     # read the version from pyproject.toml
 except PackageNotFoundError:  # pragma: no cover  # package installed in test env
-    project_root = Path(__file__).resolve().parent.parent
+    # src layout: <root>/src/language_tool_python/__main__.py
+    project_root = Path(__file__).resolve().parents[2]
     pyproject = project_root / "pyproject.toml"
     __version__ = _read_project_version(pyproject)
 
@@ -73,6 +74,8 @@ with importlib.resources.as_file(
 ) as config_path:
     log_config = _load_pyproject_and_logconfig(config_path)
 dictConfig(log_config)
+
+_EXIT_ERROR = 1
 
 RULE_RE: re.Pattern[str] = re.compile(r"[\w-]+")
 
@@ -368,7 +371,8 @@ def process_file(
     :type args: CliArgs
     :param remote_server: The remote server address or None.
     :type remote_server: str | None
-    :return: The resulting status.
+    :return: 2 if issues were found, 1 if the file could not be read or checked, 0
+        otherwise.
     :rtype: int
     """
     if len(args.files) > 1:
@@ -390,7 +394,7 @@ def process_file(
                     text = get_input_text(filename, args)
                 except (UnicodeError, FileNotFoundError) as exception:
                     print_exception(exception, args.verbose)
-                    return 0
+                    return _EXIT_ERROR
 
                 if not args.spell_check:
                     lang_tool.disable_spellchecking()
@@ -432,7 +436,7 @@ def process_file(
                 return status
     except LanguageToolError as exception:
         print_exception(exception, args.verbose)
-        return 0
+        return _EXIT_ERROR
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -440,7 +444,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     :param argv: Command-line arguments to parse, or None to use sys.argv.
     :type argv: Sequence[str] | None
-    :return: Exit status code
+    :return: Exit status code (the highest status among all processed files)
     :rtype: int
     """
     args = parse_args(argv)

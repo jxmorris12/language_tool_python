@@ -311,19 +311,19 @@ class TestProcessFile:
         process_file(str(f), args, None)
         assert str(f) in capsys.readouterr().err
 
-    def test_returns_zero_on_file_not_found(
+    def test_returns_one_on_file_not_found(
         self,
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
     ) -> None:
-        """Returns 0 when get_input_text raises FileNotFoundError."""
+        """Returns 1 when get_input_text raises FileNotFoundError."""
         monkeypatch.setattr(
             "language_tool_python.__main__.LanguageTool",
             _MockLangTool,
         )
         missing = str(tmp_path / "does_not_exist.txt")
         result = process_file(missing, _parse_file_args(missing), None)
-        assert result == 0
+        assert result == 1
 
     def test_disables_spellcheck_when_flag_off(
         self,
@@ -374,12 +374,12 @@ class TestProcessFile:
         assert result == 0
         assert "corrected" in capsys.readouterr().out
 
-    def test_returns_zero_on_language_tool_error(
+    def test_returns_one_on_startup_error(
         self,
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
     ) -> None:
-        """Returns 0 when LanguageTool raises LanguageToolError on entry."""
+        """Returns 1 when LanguageTool raises LanguageToolError on startup."""
         f = tmp_path / "text.txt"
         f.write_text("hello", encoding="utf-8")
         monkeypatch.setattr(
@@ -387,7 +387,30 @@ class TestProcessFile:
             _RaisingLangTool,
         )
         result = process_file(str(f), _parse_file_args(str(f)), None)
-        assert result == 0
+        assert result == 1
+
+    def test_returns_one_on_check_error(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """Returns 1 and prints the error when check() fails after startup."""
+
+        class _FailingCheckLangTool(_MockLangTool):
+            def check(self, _text: str) -> list[_MockMatch]:
+                err = "check failed"
+                raise LanguageToolError(err)
+
+        f = tmp_path / "text.txt"
+        f.write_text("hello", encoding="utf-8")
+        monkeypatch.setattr(
+            "language_tool_python.__main__.LanguageTool",
+            _FailingCheckLangTool,
+        )
+        result = process_file(str(f), _parse_file_args(str(f)), None)
+        assert result == 1
+        assert "check failed" in capsys.readouterr().err
 
     def test_prints_match_and_returns_two_when_issues_found(
         self,
