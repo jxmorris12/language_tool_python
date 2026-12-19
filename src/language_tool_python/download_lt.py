@@ -527,13 +527,19 @@ class LocalLanguageTool(ABC):
     def get_directory_path(self) -> Path:
         """Get the installation directory path for this LanguageTool version.
 
-        This method searches the download folder for the directory matching this
-        version's name.
+        If the ``LTP_JAR_DIR_PATH`` environment variable is set, the directory it points
+        to is used. Otherwise, this method searches the download folder for the
+        directory matching this version's name.
 
         :return: The path to the LanguageTool installation directory.
         :rtype: pathlib.Path
         :raises FileNotFoundError: If the LanguageTool version directory is not found.
         """
+        jar_dir_path = os.environ.get(_LTP_JAR_DIR_PATH_ENV_VAR)
+        if jar_dir_path:
+            logger.debug("Using LanguageTool directory from env: %s", jar_dir_path)
+            return Path(jar_dir_path)
+
         download_folder = get_language_tool_download_path()
         language_tool_path_list = [
             path for path in download_folder.glob("LanguageTool*") if path.is_dir()
