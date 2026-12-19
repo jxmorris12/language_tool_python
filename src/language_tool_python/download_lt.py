@@ -714,7 +714,7 @@ class LocalLanguageTool(ABC):
                     isinstance(self_version, datetime)
                     and isinstance(other_version, datetime)
                 ):
-                    res = self_version < other_version  # ty: ignore[unsupported-operator]  # ty doesn't get that the types are the same here
+                    res = bool(self_version < other_version)  # ty: ignore[unsupported-operator]  # ty doesn't get that the types are the same here
                 else:
                     res = NotImplemented
         return res

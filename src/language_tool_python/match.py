@@ -8,12 +8,12 @@ import unicodedata
 from collections import OrderedDict
 from collections import OrderedDict as OrderedDictType
 from functools import total_ordering
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ._internals.compat import override
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
     from ._internals.api_types import CheckMatch
 
@@ -27,12 +27,12 @@ _CONTEXT_WITH_ADDITIONS_MIN_LENGTH = 6
 _MatchValue = str | int | list[str]
 
 
-def _get_match_ordered_dict() -> OrderedDictType[str, type]:
+def _get_match_ordered_dict() -> OrderedDictType[str, Callable[[Any], _MatchValue]]:
     """Return an ordered dictionary with predefined keys and their corresponding types.
 
     :return: An OrderedDict where each key is a string representing a specific attribute
              and each value is the type of that attribute.
-    :rtype: OrderedDictType[str, type]
+    :rtype: OrderedDictType[str, Callable[[Any], _MatchValue]]
 
     The keys and their corresponding types are:
 
