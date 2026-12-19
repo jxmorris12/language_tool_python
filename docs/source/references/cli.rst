@@ -73,8 +73,15 @@ Exit codes
      - Meaning
    * - ``0``
      - No issues found.
+   * - ``1``
+     - An error occurred: an input file could not be read, LanguageTool could not be
+       started or reached, or a check failed.
    * - ``2``
      - At least one issue was found.
+
+When several files are given, the remaining files are still processed after an error, and
+the highest code is returned. ``2`` can therefore also mean that some files had errors,
+which are printed to stderr.
 
 Examples
 --------
