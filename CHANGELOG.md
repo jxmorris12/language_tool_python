@@ -6,13 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-19
+
 ### Added
 - Added `-D`/`--disable-categories` and `-E`/`--enable-categories` CLI options to disable or enable LanguageTool rule categories (e.g. `TYPOS`, `GRAMMAR`). `--enabled-only` now also applies to categories specified via `--enable-categories`.
 - Added `premium_key` property to `language_tool_python.server.LanguageTool` to attach a premium API key for LanguageTool API requests.
 - Added `premium_username` property to `language_tool_python.server.LanguageTool` to attach a username for premium LanguageTool API requests.
 - Added `language_tool_python.match.is_check_match` type guard function to verify that a value is a `CheckMatch` (type from `language_tool_python._internals`).
-- Added `language_tool_python.match.four_byte_char_positions` public function returning the positions of 4-byte encoded characters in a string (previously private).
 - Added `language_tool_python.config_file.ConfigValue` public type alias representing all accepted value types for `LanguageToolConfig`.
+- Added `__hash__` to `language_tool_python.language_tag.LanguageTag` and `language_tool_python.download_lt.LocalLanguageTool` (and its subclasses), making their instances hashable.
 
 ### Changed
 - HTTP requests to the LanguageTool server now reuse a persistent `requests.Session`, reducing TCP connection overhead for repeated calls to `.check()`.
@@ -25,11 +27,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
     - `language_tool_python.utils.get_language_tool_download_path` -> `language_tool_python._internals.utils.get_language_tool_download_path`
     - `language_tool_python.utils.get_locale_language` -> `language_tool_python._internals.utils.get_locale_language`
     - `language_tool_python.utils.kill_process_force` -> `language_tool_python._internals.utils.kill_process_force`
+- **Breaking:** Made some module-level names private:
+    - `language_tool_python.config_file`: `CONFIG_SCHEMA`, `OptionSpec`
+    - `language_tool_python.match`: `get_match_ordered_dict`
+    - `language_tool_python.server`: `RUNNING_SERVER_PROCESSES`, `terminate_server`
+    - `language_tool_python.download_lt`: `parse_java_version`, `confirm_java_compatibility`, `BASE_URL_SNAPSHOT`, `BASE_URL_NEW_RELEASES`, `BASE_URL_RELEASE`, `BASE_URL_ARCHIVE`, `FILENAME_SNAPSHOT`, `FILENAME_RELEASE`, `LT_SNAPSHOT_LATEST_VERSION`, `LTP_DOWNLOAD_SHA256_ENV_VAR`, `LTP_BYPASS_VERIFIED_DOWNLOADS_ENV_VAR`, `LTP_MAX_DOWNLOAD_BYTES_ENV_VAR`, `DOWNLOAD_CHUNK_BYTES`, `MAX_DOWNLOAD_BYTES`, `JAVA_VERSION_REGEX`, `JAVA_VERSION_REGEX_UPDATED`
+    - `language_tool_python.utils`: `FAILSAFE_LANGUAGE`, `LTP_PATH_ENV_VAR`, `LTP_JAR_DIR_PATH_ENV_VAR`, `startupinfo`
+- **Breaking:** `language_tool_python.server.LanguageToolPublicAPI.__init__` now has an explicit signature (`language`, `mother_tongue`, `new_spellings`, `new_spellings_persist`, `proxies`). It no longer accepts `remote_server`, `host`, `config` and `language_tool_download_version`, and the third positional argument is now `new_spellings` instead of `remote_server`.
+- **Breaking:** `language_tool_python.match.Match` can now only be compared with other `Match` instances. Comparing with another iterable (e.g. `match == list(match)`) is now always `False` for equality, and raises `TypeError` for ordering.
+- **Breaking:** The CLI now exits with code `1` instead of `0` when an input file is missing or cannot be decoded, or when a check fails. If issues are found in another file, the exit code is still `2`.
+- The CLI now prints a short error message instead of a traceback when LanguageTool cannot be started or reached (the exit code is still `1`).
 - Removed `packaging` as a runtime dependency.
 - **Breaking:** Narrowed the type of the `config` parameter of `language_tool_python.config_file.LanguageToolConfig.__init__` from `dict[str, Any]` to `Mapping[str, ConfigValue]`.
 - **Breaking:** Changed return type of `language_tool_python.download_lt.LocalLanguageTool.version_into` and `language_tool_python.download_lt.ReleaseLocalLanguageTool.version_into` from `packaging.version.Version` to `tuple[int, int]`.
 - Replaced `toml` dependency with `tomli` for Python < 3.11 (fallback for the stdlib `tomllib`).
-- Added `typing_extensions` as a dependency for Python < 3.13 (fallback for the stdlib `warnings.deprecated`).
 
 ### Fixed
 - **Breaking:** Fixed a bug in `language_tool_python.match.Match` where a shared class-level cache of 4-byte character positions could be overwritten by a concurrent `.check()` call from another thread on a different text, producing incorrect match offsets. `language_tool_python.match.Match.__init__` now takes a `four_byte_positions: list[int]` argument instead of `text: str`. Removed the `Match.PREVIOUS_MATCHES_TEXT` and `Match.FOUR_BYTES_POSITIONS` class attributes.
@@ -37,12 +48,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Fixed the `LTP_JAR_DIR_PATH` environment variable, which since 3.3.0 skipped the download but was then ignored when locating the LanguageTool directory.
 - Fixed a bug in `LanguageTool._start_server_on_free_port` where `_url` was not updated when retrying on a different port, causing all subsequent server requests to target the wrong (original) port.
 - Fixed a bug in `LanguageTool._query_server` where `RateLimitError` was only raised when the rate-limit response body was invalid JSON, a valid JSON body with status 426 was silently returned as data instead (for now, the body from LanguageTool for rate-limiting responses is "Upgrade Required", which is not valid JSON, but this may change in the future).
-- Fixed a bug in `LanguageTool._terminate_server` where `_RUNNING_SERVER_PROCESSES.remove()` could raise `ValueError` if the server process was not yet in the list or was no longer in it.
+- Fixed a bug in `LanguageTool._terminate_server` where `RUNNING_SERVER_PROCESSES.remove()` could raise `ValueError` if the server process was not yet in the list or was no longer in it.
 - Fixed a missing warning when downloading a LanguageTool zip file (with `LanguageTool` or `LocalLanguageTool`) without an available SHA-256 checksum. Now a `RuntimeWarning` is emitted in this case.
 - Fixed `remote_server` URL scheme detection in `language_tool_python.server.LanguageTool`, which used a fragile substring check (`"http" in remote_server`) and could misidentify a host containing "http" in its name (e.g. `myhttpserver.example.com`) as already having a scheme. `parse_url` now correctly recognises `scheme://` URLs, bare `scheme:` URLs (e.g. `http:example.com`, `ftp:example.com`), and protocol-relative URLs (`//host`). Only `http`/`https` are accepted, raising `ValueError` otherwise (unsupported scheme, empty URL, or missing host), and warning via `RuntimeWarning` when `http://` is added by default.
 
 ### Removed
-- **Breaking:** Removed all functions and classes previously deprecated in v3.3.0:
+- **Breaking:** Removed all functions previously deprecated in v3.3.0:
     - `language_tool_python.download_lt.get_common_prefix`
     - `language_tool_python.download_lt.http_get`
     - `language_tool_python.download_lt.unzip_file`
@@ -52,7 +63,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
     - `language_tool_python.utils.get_language_tool_directory`
     - `language_tool_python.utils.get_server_cmd`
     - `language_tool_python.utils.get_jar_info`
-    - `language_tool_python.match.auto_type`
+- **Breaking:** Removed the `language_tool_python.match.auto_type` function and the `language_tool_python.utils.JAR_NAMES` constant.
 
 ## [3.4.0] - 2026-05-15
 
@@ -190,7 +201,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Corrected a bug when closing `LanguageTool` instances (deadlocks).
 - Corrected a bug when comparing LT versions (e.g., '5.8' vs '5.10').
 
-[Unreleased]: https://github.com/jxmorris12/language_tool_python/compare/3.4.0...HEAD
+[Unreleased]: https://github.com/jxmorris12/language_tool_python/compare/4.0.0...HEAD
+[4.0.0]: https://github.com/jxmorris12/language_tool_python/compare/3.4.0...4.0.0
 [3.4.0]: https://github.com/jxmorris12/language_tool_python/compare/3.3.1...3.4.0
 [3.3.1]: https://github.com/jxmorris12/language_tool_python/compare/3.3.0...3.3.1
 [3.3.0]: https://github.com/jxmorris12/language_tool_python/compare/3.2.2...3.3.0

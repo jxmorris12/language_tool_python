@@ -1,6 +1,6 @@
 [project]
 name = "language_tool_python"
-version = "3.4.0" # Keep in sync with docs/source/conf.py
+version = "4.0.0" # Keep in sync with docs/source/conf.py
 requires-python = ">=3.10"
 description = "Checks grammar using LanguageTool."
 readme = { file = "README.md", content-type = "text/markdown" }
@@ -31,7 +31,6 @@ dependencies = [
     "tqdm",
     "psutil",
     "tomli; python_version < '3.11'", # only needed for py < 3.11 because tomllib added in 3.11 is used in the codebase, needs a fallback
-    "typing_extensions; python_version < '3.13'", # only needed for py < 3.13 because warnings.deprecated added in 3.13 is used in the codebase
 ]
 
 [project.urls]
