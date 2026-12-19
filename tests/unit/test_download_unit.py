@@ -7,6 +7,7 @@ import subprocess
 import warnings
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
+from unittest.mock import patch
 
 import pytest
 
@@ -351,6 +352,15 @@ class TestGetZipHash:
         with pytest.raises(PathError, match="Invalid SHA-256"):
             _dl._get_zip_hash("6.8")
 
+    def test_empty_hash_in_env_falls_back_to_manifest(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Empty SHA-256 env vars are ignored in favor of the manifest."""
+        monkeypatch.delenv("LTP_BYPASS_VERIFIED_DOWNLOADS", raising=False)
+        monkeypatch.setenv("LTP_DOWNLOAD_SHA256", "")
+        monkeypatch.setenv("LTP_DOWNLOAD_SHA256_6_8", "")
+        assert _dl._get_zip_hash("6.8") == _dl._EXPECTED_DOWNLOAD_SHA256["6.8"]
+
 
 class TestConfirmJavaCompatibility:
     """Tests for _confirm_java_compatibility() Java version checker."""
@@ -495,6 +505,16 @@ class TestGetDirectoryPath:
         lt = _dl.ReleaseLocalLanguageTool("6.8")
         assert lt.get_directory_path() == custom_dir
         assert lt.get_jar_path() == jar
+
+    def test_empty_env_var_is_ignored(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        """An empty LTP_JAR_DIR_PATH falls back to the download folder."""
+        lt_dir = tmp_path / "LanguageTool-6.8"
+        lt_dir.mkdir()
+        monkeypatch.setenv("LTP_PATH", str(tmp_path))
+        monkeypatch.setenv("LTP_JAR_DIR_PATH", "")
+        assert _dl.ReleaseLocalLanguageTool("6.8").get_directory_path() == lt_dir
 
 
 class TestGetJarPath:
@@ -698,6 +718,24 @@ class TestDownloadEarlyReturn:
         monkeypatch.setenv("LTP_PATH", str(tmp_path))
         monkeypatch.setenv("LTP_JAR_DIR_PATH", str(tmp_path))
         _dl.SnapshotLocalLanguageTool("20240101").download()
+
+    @pytest.mark.parametrize("version", ["6.8", "20240101"])
+    def test_download_does_not_skip_when_jar_dir_empty(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, version: str
+    ) -> None:
+        """An empty LTP_JAR_DIR_PATH does not bypass the installed-version check."""
+        monkeypatch.setattr(
+            "language_tool_python.download_lt._confirm_java_compatibility",
+            _noop,
+        )
+        monkeypatch.setenv("LTP_PATH", str(tmp_path))
+        monkeypatch.setenv("LTP_JAR_DIR_PATH", "")
+        lt = _dl.LocalLanguageTool.from_version_name(version)
+        with patch.object(
+            type(lt), "get_installed_versions", return_value=[lt]
+        ) as mock_installed:
+            lt.download()
+        mock_installed.assert_called_once()
 
     def test_release_download_skips_when_already_installed(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path

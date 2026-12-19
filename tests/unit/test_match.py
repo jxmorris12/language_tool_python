@@ -60,7 +60,7 @@ def _make_attrib(  # noqa: PLR0913
 
 
 def _make_match(text: str = "This is noot okay.", **kwargs: object) -> Match:
-    return Match(_make_attrib(**kwargs), four_byte_char_positions(text))  # type: ignore[arg-type]
+    return Match(_make_attrib(**kwargs), four_byte_char_positions(text))  # ty: ignore[invalid-argument-type]
 
 
 class TestMatchInit:
@@ -471,7 +471,7 @@ class TestMatchSetAttr:
         """Setting a known field with a string coerces it to the declared type."""
         m = _make_match()
         new_offset = 5
-        m.offset = "5"  # type: ignore[assignment]
+        m.offset = "5"  # ty: ignore[invalid-assignment]
         assert m.offset == new_offset
         assert isinstance(m.offset, int)
 

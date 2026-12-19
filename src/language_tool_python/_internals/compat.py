@@ -7,11 +7,24 @@ This module centralizes the fallback imports used across the package:
 """
 
 import sys
+from typing import TYPE_CHECKING, TypeVar
 
 if sys.version_info >= (3, 11):
     from tomllib import loads as toml_loads
-else:
+else:  # pragma: no cover
     # Python < 3.11 fallback, cov CI runs on 3.11+, so this branch is never executed.
-    from tomli import loads as toml_loads  # pragma: no cover
+    from tomli import loads as toml_loads  # ty: ignore[import-not-found]  # ty executed in 3.15
 
-__all__ = ["toml_loads"]
+if TYPE_CHECKING:
+    if sys.version_info >= (3, 12):
+        from typing import override
+    else:
+        from typing_extensions import override
+else:
+    T = TypeVar("T")
+
+    def override(func: T, /) -> T:
+        return func
+
+
+__all__ = ["override", "toml_loads"]

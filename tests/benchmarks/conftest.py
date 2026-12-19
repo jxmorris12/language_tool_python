@@ -17,7 +17,7 @@ def pytest_collection_modifyitems(
     unless explicitly selected with ``-m perf`` (or a markexpr referencing it).
     """
     benchmarks_dir = Path(__file__).parent
-    markexpr: str = config.getoption("markexpr")
+    markexpr: str = config.getoption("markexpr")  # ty: ignore[unsound-assignment]
     run_perf = "perf" in markexpr
     skip_perf = pytest.mark.skip(
         reason="Benchmarks are opt-in, run with -m perf to include them."

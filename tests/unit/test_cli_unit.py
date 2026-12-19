@@ -155,6 +155,13 @@ class TestGetText:
         result = get_text(str(f), encoding=None, ignore=None)
         assert result == "line1\nline2\n"
 
+    def test_empty_ignore_keeps_all(self, tmp_path: Path) -> None:
+        """An empty ignore pattern is treated as no pattern."""
+        f = tmp_path / "test.txt"
+        f.write_text("line1\nline2\n", encoding="utf-8")
+        result = get_text(str(f), encoding="utf-8", ignore="")
+        assert result == "line1\nline2\n"
+
 
 class TestGetInputText:
     """Tests for the get_input_text() stdin/file dispatcher."""
@@ -188,6 +195,14 @@ class TestGetInputText:
         assert "# skip" not in result
         assert "keep" in result
         assert "keep2" in result
+
+    def test_stdin_with_empty_ignore_lines(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """An empty ignore_lines is treated as no pattern for stdin."""
+        monkeypatch.setattr("sys.stdin", io.StringIO("line1\nline2\n"))
+        result = get_input_text("-", self._args(ignore_lines=""))
+        assert result == "line1\nline2\n"
 
     def test_uses_encoding(self, tmp_path: Path) -> None:
         """Non-UTF-8 files are decoded with the specified encoding."""
@@ -476,7 +491,7 @@ class TestMain:
         """main() aggregates status via max() across all processed files."""
 
         class _ConditionalLangTool(_MockLangTool):
-            def check(self, text: str) -> list[_MockMatch]:
+            def check(self, text: str) -> list[_MockMatch]:  # ty: ignore[lost-keyword-for-regular-parameter]
                 if text == "bad text":
                     return [_MockMatch(rule_id="SOME_RULE")]
                 return []

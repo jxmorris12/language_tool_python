@@ -14,7 +14,7 @@ from logging.config import dictConfig
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict, cast
 
-from ._internals.compat import toml_loads
+from ._internals.compat import override, toml_loads
 from .exceptions import LanguageToolError
 from .server import LanguageTool
 
@@ -230,12 +230,13 @@ class RulesAction(argparse.Action):
     dest: str
     """The destination attribute to update."""
 
+    @override
     def __call__(
         self,
-        _parser: argparse.ArgumentParser,
+        parser: argparse.ArgumentParser,  # noqa: ARG002  # no '_' to be compliant with parent method
         namespace: argparse.Namespace,
         values: str | Sequence[object] | None,
-        _option_string: str | None = None,
+        option_string: str | None = None,  # noqa: ARG002  # no '_' to be compliant with parent method
     ) -> None:
         """Update the namespace rule set when the action is triggered.
 
@@ -297,7 +298,10 @@ def get_text(
     """
     with open(filename, encoding=encoding) as f:  # noqa: PTH123  # Need to use classic open() here to support file descriptors
         return "".join(
-            "\n" if (ignore and re.match(ignore, line)) else line for line in f
+            "\n"
+            if (ignore is not None and ignore != "" and re.match(ignore, line))
+            else line
+            for line in f
         )
 
 
@@ -347,7 +351,7 @@ def get_input_text(filename: str, args: CliArgs) -> str:
     if filename == "-":
         stdin = cast("TextIO", sys.stdin)
         raw = stdin.read()
-        if args.ignore_lines:
+        if args.ignore_lines is not None and args.ignore_lines != "":
             return "".join(
                 "\n" if re.match(args.ignore_lines, line) else line
                 for line in raw.splitlines(keepends=True)

@@ -355,14 +355,14 @@ class TestKillProcessForce:
     def test_kills_by_proc(self) -> None:
         """A process is terminated when a psutil.Process object is given."""
         mock_proc = _MockPsutilProcess(pid=123)
-        kill_process_force(proc=mock_proc)  # type: ignore[arg-type]
+        kill_process_force(proc=mock_proc)  # ty: ignore[invalid-argument-type]
         assert mock_proc.killed
 
     def test_kills_process_with_children(self) -> None:
         """A process and its children are all terminated."""
         child = _MockPsutilProcess(pid=456)
         parent = _MockPsutilProcess(pid=123, children=[child])
-        kill_process_force(proc=parent)  # type: ignore[arg-type]
+        kill_process_force(proc=parent)  # ty: ignore[invalid-argument-type]
         assert child.killed
         assert parent.killed
 
@@ -379,13 +379,13 @@ class TestKillProcessForce:
         """A child that vanishes before kill() (NoSuchProcess) is silently skipped."""
         child = _MockPsutilProcess(pid=456, raise_on_kill=True)
         parent = _MockPsutilProcess(pid=123, children=[child])
-        kill_process_force(proc=parent)  # type: ignore[arg-type]  # must not raise
+        kill_process_force(proc=parent)  # ty: ignore[invalid-argument-type]  # must not raise
         assert parent.killed
 
     def test_suppresses_no_such_process_on_parent_race(self) -> None:
         """A parent that vanishes before kill() (NoSuchProcess) is silently skipped."""
         parent = _MockPsutilProcess(pid=123, raise_on_kill=True)
-        kill_process_force(proc=parent)  # type: ignore[arg-type]  # must not raise
+        kill_process_force(proc=parent)  # ty: ignore[invalid-argument-type]  # must not raise
 
 
 class TestVersionTuple:

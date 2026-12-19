@@ -1,3 +1,4 @@
+# noqa: INP001, D100
 # Configuration file for the Sphinx documentation builder.
 #
 # For the full list of built-in configuration values, see the documentation:
@@ -7,7 +8,7 @@
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
 project = "language_tool_python"
-copyright = "2026, jxmorris12"
+copyright = "2026, jxmorris12"  # noqa: A001
 author = "jxmorris12"
 release = "4.0.0"  # Keep in sync with pyproject.toml
 

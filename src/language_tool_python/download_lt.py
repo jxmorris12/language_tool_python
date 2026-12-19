@@ -23,7 +23,7 @@ from warnings import warn
 import requests
 import tqdm
 
-from ._internals.compat import toml_loads
+from ._internals.compat import override, toml_loads
 from ._internals.safe_zip import SafeZipExtractor
 from ._internals.utils import (
     external_stacklevel,
@@ -186,7 +186,7 @@ def _get_zip_hash(version_name: str) -> str | None:
         (_EXPECTED_DOWNLOAD_SHA256.get(version_name), f"manifest:{version_name}"),
     )
     for checksum, source in configured:
-        if checksum:
+        if checksum is not None and checksum != "":
             normalized = checksum.strip().lower()
             if not re.fullmatch(r"[0-9a-f]{64}", normalized):
                 err = f"Invalid SHA-256 checksum configured by {source}."
@@ -274,7 +274,7 @@ def _confirm_java_compatibility(
     :raises SystemError: If the detected Java version is less than the required version.
     """
     java_path = which("java")
-    if not java_path:
+    if java_path is None:
         err = (
             "No java install detected. Please install java to use language-tool-python."
         )
@@ -301,7 +301,7 @@ def _confirm_java_compatibility(
     # and others show '1.14.0.1'
     # (with a leading 1). We want to support both.
     # (See https://softwareengineering.stackexchange.com/questions/175075/why-is-java-version-1-x-referred-to-as-java-x)
-    if is_old_version:
+    if bool(is_old_version):
         if (
             major_version == 1
             and minor_version < _MIN_JAVA_VERSION_FOR_OLD_LANGUAGE_TOOL
@@ -536,7 +536,7 @@ class LocalLanguageTool(ABC):
         :raises FileNotFoundError: If the LanguageTool version directory is not found.
         """
         jar_dir_path = os.environ.get(_LTP_JAR_DIR_PATH_ENV_VAR)
-        if jar_dir_path:
+        if jar_dir_path is not None and jar_dir_path != "":
             logger.debug("Using LanguageTool directory from env: %s", jar_dir_path)
             return Path(jar_dir_path)
 
@@ -601,7 +601,7 @@ class LocalLanguageTool(ABC):
             file cannot be found.
         """
         java_path_str = which("java")
-        if not java_path_str:
+        if java_path_str is None:
             err = "can't find Java"
             raise JavaError(err)
         java_path = Path(java_path_str)
@@ -665,6 +665,7 @@ class LocalLanguageTool(ABC):
         """
         raise NotImplementedError  # pragma: no cover  # abstract body
 
+    @override
     def __eq__(self, other: object) -> bool:
         """Check equality between two LocalLanguageTool instances.
 
@@ -713,11 +714,12 @@ class LocalLanguageTool(ABC):
                     isinstance(self_version, datetime)
                     and isinstance(other_version, datetime)
                 ):
-                    res = self_version < other_version  # type: ignore[operator]  # mypy doesn't get that the types are the same here
+                    res = bool(self_version < other_version)  # ty: ignore[unsupported-operator]  # ty doesn't get that the types are the same here
                 else:
                     res = NotImplemented
         return res
 
+    @override
     def __hash__(self) -> int:
         """Return the hash of the LocalLanguageTool instance.
 
@@ -745,6 +747,7 @@ class ReleaseLocalLanguageTool(LocalLanguageTool):
         """Initialize a ReleaseLocalLanguageTool instance."""
         self._version_name = version
 
+    @override
     def download(self) -> None:
         """Download and install this release version of LanguageTool.
 
@@ -763,7 +766,7 @@ class ReleaseLocalLanguageTool(LocalLanguageTool):
 
         # Use the env var to the jar directory if it is defined
         # otherwise look in the download directory
-        if os.environ.get(_LTP_JAR_DIR_PATH_ENV_VAR):
+        if os.environ.get(_LTP_JAR_DIR_PATH_ENV_VAR, "") != "":
             return
 
         if self not in self.get_installed_versions():
@@ -783,6 +786,7 @@ class ReleaseLocalLanguageTool(LocalLanguageTool):
                     work_dir=Path(temp_dir),
                 )
 
+    @override
     @property
     def version_name(self) -> str:
         """Get the release version name.
@@ -792,6 +796,7 @@ class ReleaseLocalLanguageTool(LocalLanguageTool):
         """
         return self._version_name
 
+    @override
     @property
     def version_into(self) -> tuple[int, int]:
         """Get the version as a tuple of integers for comparison.
@@ -801,6 +806,7 @@ class ReleaseLocalLanguageTool(LocalLanguageTool):
         """
         return version_tuple(self._version_name)
 
+    @override
     @property
     def download_url(self) -> str:
         """Get the download URL for this release version.
@@ -834,6 +840,7 @@ class ReleaseLocalLanguageTool(LocalLanguageTool):
         # Versions < 6.0 from archive
         return urljoin(_BASE_URL_ARCHIVE, filename)
 
+    @override
     def __eq__(self, other: object) -> bool:
         """Check equality between two ReleaseLocalLanguageTool instances.
 
@@ -846,6 +853,7 @@ class ReleaseLocalLanguageTool(LocalLanguageTool):
         """
         return super().__eq__(other)
 
+    @override
     def __hash__(self) -> int:
         """Return the hash of the ReleaseLocalLanguageTool instance.
 
@@ -878,6 +886,7 @@ class SnapshotLocalLanguageTool(LocalLanguageTool):
             else version_name
         )
 
+    @override
     def download(self) -> None:
         """Download and install this snapshot version of LanguageTool.
 
@@ -896,7 +905,7 @@ class SnapshotLocalLanguageTool(LocalLanguageTool):
 
         # Use the env var to the jar directory if it is defined
         # otherwise look in the download directory
-        if os.environ.get(_LTP_JAR_DIR_PATH_ENV_VAR):
+        if os.environ.get(_LTP_JAR_DIR_PATH_ENV_VAR, "") != "":
             return
 
         if self not in self.get_installed_versions():
@@ -939,6 +948,7 @@ class SnapshotLocalLanguageTool(LocalLanguageTool):
                 )
                 extracted_roots[0].rename(expected_dir)
 
+    @override
     @property
     def version_name(self) -> str:
         """Get the snapshot version name.
@@ -951,6 +961,7 @@ class SnapshotLocalLanguageTool(LocalLanguageTool):
         """
         return self._install_version_name
 
+    @override
     @property
     def version_into(self) -> datetime:
         """Get the snapshot version as a datetime object for comparison.
@@ -964,6 +975,7 @@ class SnapshotLocalLanguageTool(LocalLanguageTool):
         """
         return datetime.strptime(self.version_name, "%Y%m%d")  # noqa: DTZ007  # Constructing a datetime without timezone because it is the format of the version string
 
+    @override
     @property
     def download_url(self) -> str:
         """Get the download URL for this snapshot version.
@@ -976,6 +988,7 @@ class SnapshotLocalLanguageTool(LocalLanguageTool):
         filename = _FILENAME_SNAPSHOT.format(version=self._version_name)
         return urljoin(_BASE_URL_SNAPSHOT, filename)
 
+    @override
     def __eq__(self, other: object) -> bool:
         """Check equality between two SnapshotLocalLanguageTool instances.
 
@@ -988,6 +1001,7 @@ class SnapshotLocalLanguageTool(LocalLanguageTool):
         """
         return super().__eq__(other)
 
+    @override
     def __hash__(self) -> int:
         """Return the hash of the SnapshotLocalLanguageTool instance.
 

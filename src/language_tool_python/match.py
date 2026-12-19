@@ -8,10 +8,12 @@ import unicodedata
 from collections import OrderedDict
 from collections import OrderedDict as OrderedDictType
 from functools import total_ordering
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
+from ._internals.compat import override
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
     from ._internals.api_types import CheckMatch
 
@@ -25,12 +27,12 @@ _CONTEXT_WITH_ADDITIONS_MIN_LENGTH = 6
 _MatchValue = str | int | list[str]
 
 
-def _get_match_ordered_dict() -> OrderedDictType[str, type]:
+def _get_match_ordered_dict() -> OrderedDictType[str, Callable[[Any], _MatchValue]]:
     """Return an ordered dictionary with predefined keys and their corresponding types.
 
     :return: An OrderedDict where each key is a string representing a specific attribute
              and each value is the type of that attribute.
-    :rtype: OrderedDictType[str, type]
+    :rtype: OrderedDictType[str, Callable[[Any], _MatchValue]]
 
     The keys and their corresponding types are:
 
@@ -273,6 +275,7 @@ class Match:  # noqa: PLW1641  # Doesn't implement hash because it's mutable
             ("sentence", self.sentence),
         ]
 
+    @override
     def __repr__(self) -> str:
         """Return a string representation of the object.
 
@@ -303,6 +306,7 @@ class Match:  # noqa: PLW1641  # Doesn't implement hash because it's mutable
 
         return f"{self.__class__.__name__}({_ordered_dict_repr()})"
 
+    @override
     def __str__(self) -> str:
         """Return a string representation of the match object.
 
@@ -377,6 +381,7 @@ class Match:  # noqa: PLW1641  # Doesn't implement hash because it's mutable
             raise ValueError(err)
         self.replacements = [self.replacements[index]]
 
+    @override
     def __eq__(self, other: object) -> bool:
         """Compare this object with another for equality.
 
@@ -412,6 +417,7 @@ class Match:  # noqa: PLW1641  # Doesn't implement hash because it's mutable
         """
         return iter(value for _, value in self._ordered_items())
 
+    @override
     def __setattr__(self, key: str, value: _MatchValue) -> None:
         """Set an attribute on the instance.
 

@@ -50,7 +50,7 @@ jobs:
       uses: astral-sh/setup-uv@v10.3.3
       with:
         version: "0.14.0"
-    
+
     - name: Set up JDK 26
       uses: actions/setup-java@v6.3.0
       with:
@@ -94,10 +94,10 @@ jobs:
       - name: Run Ruff Linter
         run: |
           make ruff-check
-  
+
   type_check:
     timeout-minutes: 10
-    name: Type Check with Mypy
+    name: Type Check with Ty
     runs-on: ubuntu-26.04
     steps:
       - name: Install uv
@@ -110,6 +110,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Run Mypy Type Checker
-        run: | 
-          make mypy-check
+      - name: Run Ty Type Checker
+        run: |
+          make ty-check

@@ -1,4 +1,4 @@
-.PHONY: default install format fix ruff-check mypy-check zizmor-check check benchmark-test integration-test property-test unit-test test doc publish clean
+.PHONY: default install format fix ruff-check ty-check zizmor-check check benchmark-test integration-test property-test unit-test test doc publish clean
 
 UV := $(shell command -v uv 2>/dev/null || true)
 ifeq ($(UV),)
@@ -6,7 +6,7 @@ $(warning uv not found. Install uv (curl -LsSf https://astral.sh/uv/install.sh |
 endif
 
 default:
-	@echo "Usage: make [install|format|fix|ruff-check|mypy-check|zizmor-check|check|benchmark-test|integration-test|property-test|unit-test|test|doc|publish|clean]"
+	@echo "Usage: make [install|format|fix|ruff-check|ty-check|zizmor-check|check|benchmark-test|integration-test|property-test|unit-test|test|doc|publish|clean]"
 	@exit 1
 
 install:
@@ -23,15 +23,15 @@ ruff-check:
 	uv run --group quality --locked ruff check
 	uv run --group quality --locked ruff format --check
 
-mypy-check:
-	uv run --group tests --group types --group quality --locked mypy
+ty-check:
+	uv run --group tests --group types --group quality --locked ty check
 
 zizmor-check:
 	uv run --group quality --locked zizmor --collect=all --no-progress --persona=auditor .
 
 check:
 	make ruff-check
-	make mypy-check
+	make ty-check
 	make zizmor-check
 
 benchmark-test:
