@@ -27,4 +27,4 @@ else:
         return func
 
 
-__all__ = ["toml_loads"]
+__all__ = ["override", "toml_loads"]
