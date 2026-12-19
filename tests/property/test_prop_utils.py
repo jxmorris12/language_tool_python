@@ -50,7 +50,7 @@ def test_prop_classify_matches_invariants(
     :raises AssertionError: If the classification does not follow the contract.
     """
     matches = [_StubMatch(replacements) for replacements in replacements_per_match]
-    status = classify_matches(matches)  # type: ignore[arg-type]
+    status = classify_matches(matches)  # ty: ignore[invalid-argument-type]
 
     if not matches:
         assert status == TextStatus.CORRECT

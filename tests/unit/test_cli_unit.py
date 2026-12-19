@@ -476,7 +476,7 @@ class TestMain:
         """main() aggregates status via max() across all processed files."""
 
         class _ConditionalLangTool(_MockLangTool):
-            def check(self, text: str) -> list[_MockMatch]:
+            def check(self, text: str) -> list[_MockMatch]:  # ty: ignore[lost-keyword-for-regular-parameter]
                 if text == "bad text":
                     return [_MockMatch(rule_id="SOME_RULE")]
                 return []

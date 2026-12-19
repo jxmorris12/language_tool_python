@@ -61,7 +61,7 @@ class _MockSession(requests.Session):
         self._get_response = get_response
         self._post_response = post_response
 
-    def get(  # type: ignore[override]
+    def get(  # ty: ignore[lost-keyword-for-regular-parameter]
         self,
         _url: str | bytes,
         **_kw: object,
@@ -75,7 +75,7 @@ class _MockSession(requests.Session):
             else requests.Response()
         )
 
-    def post(  # type: ignore[override]
+    def post(  # ty: ignore[incompatible-method-override]
         self,
         _url: str | bytes,
         _data: object = None,
@@ -168,7 +168,7 @@ def _make_json_response(body: bytes, status_code: int = 200) -> requests.Respons
     r = requests.Response()
     r._content = body
     # prevent close() from accessing r.raw (which is None)
-    r._content_consumed = True  # type: ignore[attr-defined]
+    r._content_consumed = True  # ty: ignore[missing-attribute]
     r.status_code = status_code
     r.encoding = "utf-8"
     return r
@@ -284,7 +284,7 @@ class TestLanguageToolDel:
     def test_del_warns_and_calls_close_when_server_still_alive(self) -> None:
         """ResourceWarning is emitted and close() called when server is alive."""
         lt = _bare_lt()
-        lt._server = _MockProcess(poll_return=None)  # type: ignore[assignment]
+        lt._server = _MockProcess(poll_return=None)  # ty: ignore[invalid-assignment]
         with (
             warnings.catch_warnings(record=True) as caught,
         ):
@@ -519,7 +519,7 @@ class TestLanguageToolClose:
         """_terminate_server() is called when the server is alive and not remote."""
         mock_proc = _MockProcess(poll_return=None)
         lt = _bare_lt(_remote=False)
-        lt._server = mock_proc  # type: ignore[assignment]
+        lt._server = mock_proc  # ty: ignore[invalid-assignment]
         with patch.object(lt, "_terminate_server") as mock_term:
             lt.close()
         mock_term.assert_called_once()
@@ -695,7 +695,7 @@ class TestGetValidSpellingFilePath:
         """Raises FileNotFoundError when the spelling file does not exist."""
         mock_llt = _MockLocalLT(directory=tmp_path)
         lt = _bare_lt()
-        lt._local_language_tool = mock_llt  # type: ignore[assignment]
+        lt._local_language_tool = mock_llt  # ty: ignore[invalid-assignment]
         with pytest.raises(FileNotFoundError, match="Failed to find"):
             lt._get_valid_spelling_file_path()
 
@@ -706,7 +706,7 @@ class TestGetValidSpellingFilePath:
         mock_llt = _MockLocalLT(directory=tmp_path)
         lt = _bare_lt()
         lt._language = LanguageTag("auto", {"auto", "en"})
-        lt._local_language_tool = mock_llt  # type: ignore[assignment]
+        lt._local_language_tool = mock_llt  # ty: ignore[invalid-assignment]
         with pytest.raises(FileNotFoundError, match="Failed to find"):
             lt._get_valid_spelling_file_path()
 
@@ -725,7 +725,7 @@ class TestGetValidSpellingFilePath:
         spelling_path.write_text("existing\n", encoding="utf-8")
         mock_llt = _MockLocalLT(directory=tmp_path)
         lt = _bare_lt()
-        lt._local_language_tool = mock_llt  # type: ignore[assignment]
+        lt._local_language_tool = mock_llt  # ty: ignore[invalid-assignment]
         result = lt._get_valid_spelling_file_path()
         assert result == spelling_path
 
@@ -747,7 +747,7 @@ class TestRegisterSpellingsBody:
         spelling_path.parent.mkdir(parents=True)
         spelling_path.write_text("existing\n", encoding="utf-8")
         lt = _bare_lt(_new_spellings=["newword"])
-        lt._local_language_tool = _MockLocalLT(directory=tmp_path)  # type: ignore[assignment]
+        lt._local_language_tool = _MockLocalLT(directory=tmp_path)  # ty: ignore[invalid-assignment]
         lt._register_spellings()
         content = spelling_path.read_text(encoding="utf-8")
         assert "newword" in content
@@ -770,7 +770,7 @@ class TestUnregisterSpellingsBody:
         spelling_path.parent.mkdir(parents=True)
         spelling_path.write_text("existing\nnewword\n", encoding="utf-8")
         lt = _bare_lt(_new_spellings=["newword"])
-        lt._local_language_tool = _MockLocalLT(directory=tmp_path)  # type: ignore[assignment]
+        lt._local_language_tool = _MockLocalLT(directory=tmp_path)  # ty: ignore[invalid-assignment]
         lt._unregister_spellings()
         content = spelling_path.read_text(encoding="utf-8")
         assert "newword" not in content
@@ -887,7 +887,7 @@ class TestQueryServer:
                 self._response = response
                 self.call_count = 0
 
-            def get(  # type: ignore[override]
+            def get(  # ty: ignore[lost-keyword-for-regular-parameter]
                 self,
                 _url: str | bytes,
                 **_kw: object,
@@ -994,7 +994,7 @@ class TestKillProcesses:
     def test_suppresses_no_such_process_and_calls_wait(self) -> None:
         """_kill_processes() iterates, suppresses NoSuchProcess, and calls p.wait()."""
         mock_proc = _MockProcess()
-        _kill_processes([mock_proc])  # type: ignore[list-item]
+        _kill_processes([mock_proc])  # ty: ignore[invalid-argument-type]
 
 
 class TestTerminateServer:
@@ -1005,7 +1005,7 @@ class TestTerminateServer:
         mock_proc = _MockProcess(poll_return=None)
         running: list[object] = [mock_proc]
         lt = _bare_lt()
-        lt._server = mock_proc  # type: ignore[assignment]
+        lt._server = mock_proc  # ty: ignore[invalid-assignment]
         with (
             patch("language_tool_python.server._RUNNING_SERVER_PROCESSES", running),
             patch("language_tool_python.server._kill_processes") as mock_kill,
@@ -1027,10 +1027,10 @@ class TestTerminateServer:
 
         mock_stdin = _MockStdin()
         mock_proc = _MockProcess(poll_return=None)
-        mock_proc.stdin = mock_stdin  # type: ignore[assignment]
+        mock_proc.stdin = mock_stdin  # ty: ignore[invalid-assignment]
         running: list[object] = [mock_proc]
         lt = _bare_lt()
-        lt._server = mock_proc  # type: ignore[assignment]
+        lt._server = mock_proc  # ty: ignore[invalid-assignment]
         with (
             patch("language_tool_python.server._RUNNING_SERVER_PROCESSES", running),
             patch("language_tool_python.server._kill_processes"),
@@ -1042,7 +1042,7 @@ class TestTerminateServer:
         """_terminate_server() does not raise if the process is absent from the list."""
         mock_proc = _MockProcess(poll_return=None)
         lt = _bare_lt()
-        lt._server = mock_proc  # type: ignore[assignment]
+        lt._server = mock_proc  # ty: ignore[invalid-assignment]
         with (
             patch("language_tool_python.server._RUNNING_SERVER_PROCESSES", []),
             patch("language_tool_python.server._kill_processes"),
@@ -1104,7 +1104,7 @@ class TestWaitForServerReady:
         """Raises ServerError when server poll() returns a non-None exit code."""
         mock_proc = _MockProcess(poll_return=1)
         lt = _bare_lt()
-        lt._server = mock_proc  # type: ignore[assignment]
+        lt._server = mock_proc  # ty: ignore[invalid-assignment]
         with pytest.raises(ServerError, match="exited early"):
             lt._wait_for_server_ready()
 
@@ -1112,7 +1112,7 @@ class TestWaitForServerReady:
         """Raises ServerError when the server does not respond within timeout."""
         mock_proc = _MockProcess(poll_return=None)
         lt = _bare_lt()
-        lt._server = mock_proc  # type: ignore[assignment]
+        lt._server = mock_proc  # ty: ignore[invalid-assignment]
         with pytest.raises(ServerError, match="did not become ready"):
             lt._wait_for_server_ready(timeout=0)
         lt._server = None  # prevent GC __del__ re-triggering
@@ -1122,7 +1122,7 @@ class TestWaitForServerReady:
         mock_proc = _MockProcess(poll_return=None)
         r = _make_json_response(b"OK", status_code=200)
         lt = _bare_lt()
-        lt._server = mock_proc  # type: ignore[assignment]
+        lt._server = mock_proc  # ty: ignore[invalid-assignment]
         lt._session = _MockSession(get_response=r)
         lt._wait_for_server_ready(timeout=10)
         lt._server = None
@@ -1132,7 +1132,7 @@ class TestWaitForServerReady:
         mock_proc = _MockProcess(poll_return=None)
         r = _make_json_response(b"not ready", status_code=503)
         lt = _bare_lt()
-        lt._server = mock_proc  # type: ignore[assignment]
+        lt._server = mock_proc  # ty: ignore[invalid-assignment]
         lt._session = _MockSession(get_response=r)
         times: list[float] = [0.0, 0.0, 2.0]
         with (

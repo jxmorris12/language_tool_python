@@ -208,3 +208,9 @@ ignore = [
 # unused-ignore-comment = "error"                # default warn
 # unused-type-ignore-comment = "error"           # default warn
 # useless-overload-body = "error"                # default warn
+
+[[tool.ty.overrides]]
+include = ["tests/**"]
+
+[tool.ty.overrides.rules]
+possibly-missing-submodule = "ignore"
