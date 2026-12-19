@@ -9,12 +9,12 @@ repos:
       # Run the formatter
       - id: ruff-format
 
-  # mypy for type checking
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v2.4.1 # Keep in sync mypy version with pyproject.toml
+  # ty for type checking
+  - repo: https://github.com/astral-sh/ty-pre-commit
+    rev: v1.4.0 # Keep in sync ty version with pyproject.toml
     hooks:
-      - id: mypy
-        args: [--config-file=pyproject.toml]
+      - id: ty
+        args: [--fix]
 
   # zizmor for github actions linting
   - repo: https://github.com/zizmorcore/zizmor-pre-commit

@@ -59,10 +59,10 @@ types = [
 ]
 
 quality = [
-    # Keep in sync mypy version with .pre-commit-config.yaml
-    "mypy==2.4.1",
     # Keep in sync ruff version with .pre-commit-config.yaml
     "ruff==0.17.5",
+    # Keep in sync ty version with .pre-commit-config.yaml
+    "ty==1.4.0",
     # Keep in sync zizmor version with .pre-commit-config.yaml
     "zizmor==1.32.0; python_version >= '3.11'",
     "zizmor==1.29.0; python_version < '3.11'",
@@ -152,32 +152,59 @@ ignore = [
 ]
 "src/language_tool_python/__main__.py" = ["T201"] # Allow usage of print in the CLI entry point
 
-[tool.mypy]
-files = ["src", "tests"]
-disallow_any_decorated = true
-disallow_any_explicit = true
-disallow_any_expr = true
-disallow_any_generics = true
-disallow_any_unimported = true
-disallow_subclassing_any = true
-disallow_untyped_calls = true
-disallow_untyped_decorators = true
-disallow_untyped_defs = true
-extra_checks = true
-no_implicit_optional = true
-no_implicit_reexport = true
-pretty = true
-show_error_codes = true
-strict_equality = true
-strict_equality_for_none = true
-warn_redundant_casts = true
-warn_return_any = true
-warn_unreachable = true
-warn_unused_configs = true
-warn_unused_ignores = true
-
-[[tool.mypy.overrides]]
-module = ["tests.property.*"]
-# hypothesis decorators contain Any expressions, so we need to disable the following checks for tests using hypothesis
-disallow_any_decorated = false
-disallow_any_expr = false
+[tool.ty.rules]
+# level on ignore, warn or error
+# ambiguous-protocol-member = "error"            # default warn
+# blanket-ignore-comment = "error"               # default ignore
+# deprecated = "error"                           # default warn
+# disjoint-cast = "error"                        # default ignore
+# division-by-zero = "error"                     # default ignore
+# dynamic-function-decorator-return = "error"    # default ignore
+# experimental-syntax                            # default warn
+# ineffective-final = "error"                    # default warn
+# invalid-enum-member-annotation = "error"       # default warn
+# invalid-ignore-comment = "error"               # default warn
+# invalid-legacy-positional-parameter = "error"  # default ignore
+# invalid-named-tuple-override = "error"         # default warn
+# mismatched-enum-name = "error"                 # default ignore
+# mismatched-namedtuple-name = "error"           # default ignore
+# mismatched-newtype-name = "error"              # default warn
+# mismatched-paramspec-name = "error"            # default warn
+# mismatched-sentinel-name = "error"             # default ignore
+# mismatched-type-alias-name = "error"           # default warn
+# mismatched-typeddict-name = "error"            # default warn
+# mismatched-typevar-name = "error"              # default warn
+# mismatched-typevartuple-name = "error"         # default warn
+# missing-direct-dependency = "error"            # default ignore
+# missing-override-decorator = "error"           # default ignore
+# missing-type-argument = "error"                # default ignore
+# non-exhaustive-match = "error"                 # default ignore
+# possibly-missing-attribute = "error"           # default ignore
+# possibly-missing-implicit-call = "error"       # default warn
+# possibly-missing-import = "error"              # default ignore
+# possibly-missing-submodule = "error"           # default warn
+# possibly-unresolved-reference = "error"        # default ignore
+# pydantic-discarded-extra-argument = "error"  # default warn
+# redundant-cast = "error"                       # default warn
+# redundant-condition = "error"                  # default warn
+# redundant-condition-strict = "error"           # default ignore
+# redundant-final-classvar = "error"             # default warn
+# renamed-rule-in-ignore-comment = "error"       # default warn
+# single-overload = "error"                      # default warn
+# subclass-of-dataclass-with-order = "error"     # default warn
+# suspicious-type-is-narrowing = "error"         # default warn
+# truthiness-test-of-callable = "error"          # default warn
+# truthiness-test-of-iterable = "error"          # default warn
+# truthiness-test-of-none-union = "error"        # default ignore
+# undefined-reveal = "error"                     # default warn
+# unknown-rule-in-ignore-comment = "error"       # default warn
+# unresolved-global = "error"                    # default warn
+# unsound-assignment = "error"                   # default ignore
+# unsound-return = "error"                       # default ignore
+# unsound-yield = "error"                        # default ignore
+# unsupported-base = "error"                     # default warn
+# unsupported-dynamic-base = "error"             # default ignore
+# unused-coroutine = "error"                     # default warn
+# unused-ignore-comment = "error"                # default warn
+# unused-type-ignore-comment = "error"           # default warn
+# useless-overload-body = "error"                # default warn

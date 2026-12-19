@@ -97,7 +97,7 @@ jobs:
   
   type_check:
     timeout-minutes: 10
-    name: Type Check with Mypy
+    name: Type Check with Ty
     runs-on: ubuntu-26.04
     steps:
       - name: Install uv
@@ -110,6 +110,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Run Mypy Type Checker
+      - name: Run Ty Type Checker
         run: | 
-          make mypy-check
+          make ty-check
