@@ -24,6 +24,7 @@ from ._internals.api_types import (
     is_check_response,
     is_language_info,
 )
+from ._internals.compat import override
 from ._internals.utils import (
     FAILSAFE_LANGUAGE,
     external_stacklevel,
@@ -359,6 +360,7 @@ class LanguageTool:
             )
             self.close()
 
+    @override
     def __repr__(self) -> str:
         """Return a string representation of the server instance.
 

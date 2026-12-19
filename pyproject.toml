@@ -56,6 +56,7 @@ types = [
     "types-requests",
     "types-tqdm",
     "types-psutil",
+    "typing_extensions; python_version < '3.12'", # only needed for py < 3.12 because typing.override added in 3.12 is used in the codebase
 ]
 
 quality = [
@@ -176,7 +177,7 @@ mismatched-typeddict-name = "error"            # default warn
 mismatched-typevar-name = "error"              # default warn
 mismatched-typevartuple-name = "error"         # default warn
 missing-direct-dependency = "error"            # default ignore
-# missing-override-decorator = "error"           # default ignore
+missing-override-decorator = "error"           # default ignore
 missing-type-argument = "error"                # default ignore
 # non-exhaustive-match = "error"                 # default ignore
 possibly-missing-attribute = "error"           # default ignore
@@ -213,4 +214,5 @@ useless-overload-body = "error"                # default warn
 include = ["tests/**"]
 
 [tool.ty.overrides.rules]
+missing-override-decorator = "ignore"
 possibly-missing-submodule = "ignore"

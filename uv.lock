@@ -523,6 +523,7 @@ types = [
     { name = "types-psutil" },
     { name = "types-requests" },
     { name = "types-tqdm" },
+    { name = "typing-extensions", marker = "python_full_version < '3.12'" },
 ]
 
 [package.metadata]
@@ -555,6 +556,7 @@ types = [
     { name = "types-psutil" },
     { name = "types-requests" },
     { name = "types-tqdm" },
+    { name = "typing-extensions", marker = "python_full_version < '3.12'" },
 ]
 
 [[package]]

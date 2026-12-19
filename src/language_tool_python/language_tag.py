@@ -5,6 +5,8 @@ import re
 from collections.abc import Iterable
 from functools import total_ordering
 
+from ._internals.compat import override
+
 __all__ = ["LanguageTag"]
 
 logger = logging.getLogger(__name__)
@@ -46,6 +48,7 @@ class LanguageTag:
         self.languages = languages
         self.normalized_tag = self._normalize(tag)
 
+    @override
     def __eq__(self, other: object) -> bool:
         """Compare this LanguageTag object with another for equality.
 
@@ -72,6 +75,7 @@ class LanguageTag:
             return NotImplemented
         return str(self) < self._normalize(str(other))
 
+    @override
     def __str__(self) -> str:
         """Return the string representation of the object.
 
@@ -80,6 +84,7 @@ class LanguageTag:
         """
         return self.normalized_tag
 
+    @override
     def __repr__(self) -> str:
         """Return a string representation of the LanguageTag instance.
 
@@ -88,6 +93,7 @@ class LanguageTag:
         """
         return f'<LanguageTag "{self!s}">'
 
+    @override
     def __hash__(self) -> int:
         """Return the hash of the LanguageTag instance.
 

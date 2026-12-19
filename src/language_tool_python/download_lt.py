@@ -23,7 +23,7 @@ from warnings import warn
 import requests
 import tqdm
 
-from ._internals.compat import toml_loads
+from ._internals.compat import override, toml_loads
 from ._internals.safe_zip import SafeZipExtractor
 from ._internals.utils import (
     external_stacklevel,
@@ -665,6 +665,7 @@ class LocalLanguageTool(ABC):
         """
         raise NotImplementedError  # pragma: no cover  # abstract body
 
+    @override
     def __eq__(self, other: object) -> bool:
         """Check equality between two LocalLanguageTool instances.
 
@@ -718,6 +719,7 @@ class LocalLanguageTool(ABC):
                     res = NotImplemented
         return res
 
+    @override
     def __hash__(self) -> int:
         """Return the hash of the LocalLanguageTool instance.
 
@@ -745,6 +747,7 @@ class ReleaseLocalLanguageTool(LocalLanguageTool):
         """Initialize a ReleaseLocalLanguageTool instance."""
         self._version_name = version
 
+    @override
     def download(self) -> None:
         """Download and install this release version of LanguageTool.
 
@@ -783,6 +786,7 @@ class ReleaseLocalLanguageTool(LocalLanguageTool):
                     work_dir=Path(temp_dir),
                 )
 
+    @override
     @property
     def version_name(self) -> str:
         """Get the release version name.
@@ -792,6 +796,7 @@ class ReleaseLocalLanguageTool(LocalLanguageTool):
         """
         return self._version_name
 
+    @override
     @property
     def version_into(self) -> tuple[int, int]:
         """Get the version as a tuple of integers for comparison.
@@ -801,6 +806,7 @@ class ReleaseLocalLanguageTool(LocalLanguageTool):
         """
         return version_tuple(self._version_name)
 
+    @override
     @property
     def download_url(self) -> str:
         """Get the download URL for this release version.
@@ -834,6 +840,7 @@ class ReleaseLocalLanguageTool(LocalLanguageTool):
         # Versions < 6.0 from archive
         return urljoin(_BASE_URL_ARCHIVE, filename)
 
+    @override
     def __eq__(self, other: object) -> bool:
         """Check equality between two ReleaseLocalLanguageTool instances.
 
@@ -846,6 +853,7 @@ class ReleaseLocalLanguageTool(LocalLanguageTool):
         """
         return super().__eq__(other)
 
+    @override
     def __hash__(self) -> int:
         """Return the hash of the ReleaseLocalLanguageTool instance.
 
@@ -878,6 +886,7 @@ class SnapshotLocalLanguageTool(LocalLanguageTool):
             else version_name
         )
 
+    @override
     def download(self) -> None:
         """Download and install this snapshot version of LanguageTool.
 
@@ -939,6 +948,7 @@ class SnapshotLocalLanguageTool(LocalLanguageTool):
                 )
                 extracted_roots[0].rename(expected_dir)
 
+    @override
     @property
     def version_name(self) -> str:
         """Get the snapshot version name.
@@ -951,6 +961,7 @@ class SnapshotLocalLanguageTool(LocalLanguageTool):
         """
         return self._install_version_name
 
+    @override
     @property
     def version_into(self) -> datetime:
         """Get the snapshot version as a datetime object for comparison.
@@ -964,6 +975,7 @@ class SnapshotLocalLanguageTool(LocalLanguageTool):
         """
         return datetime.strptime(self.version_name, "%Y%m%d")  # noqa: DTZ007  # Constructing a datetime without timezone because it is the format of the version string
 
+    @override
     @property
     def download_url(self) -> str:
         """Get the download URL for this snapshot version.
@@ -976,6 +988,7 @@ class SnapshotLocalLanguageTool(LocalLanguageTool):
         filename = _FILENAME_SNAPSHOT.format(version=self._version_name)
         return urljoin(_BASE_URL_SNAPSHOT, filename)
 
+    @override
     def __eq__(self, other: object) -> bool:
         """Check equality between two SnapshotLocalLanguageTool instances.
 
@@ -988,6 +1001,7 @@ class SnapshotLocalLanguageTool(LocalLanguageTool):
         """
         return super().__eq__(other)
 
+    @override
     def __hash__(self) -> int:
         """Return the hash of the SnapshotLocalLanguageTool instance.
 

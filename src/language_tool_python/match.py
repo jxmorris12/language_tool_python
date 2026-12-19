@@ -10,6 +10,8 @@ from collections import OrderedDict as OrderedDictType
 from functools import total_ordering
 from typing import TYPE_CHECKING
 
+from ._internals.compat import override
+
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
@@ -273,6 +275,7 @@ class Match:  # noqa: PLW1641  # Doesn't implement hash because it's mutable
             ("sentence", self.sentence),
         ]
 
+    @override
     def __repr__(self) -> str:
         """Return a string representation of the object.
 
@@ -303,6 +306,7 @@ class Match:  # noqa: PLW1641  # Doesn't implement hash because it's mutable
 
         return f"{self.__class__.__name__}({_ordered_dict_repr()})"
 
+    @override
     def __str__(self) -> str:
         """Return a string representation of the match object.
 
@@ -377,6 +381,7 @@ class Match:  # noqa: PLW1641  # Doesn't implement hash because it's mutable
             raise ValueError(err)
         self.replacements = [self.replacements[index]]
 
+    @override
     def __eq__(self, other: object) -> bool:
         """Compare this object with another for equality.
 
@@ -412,6 +417,7 @@ class Match:  # noqa: PLW1641  # Doesn't implement hash because it's mutable
         """
         return iter(value for _, value in self._ordered_items())
 
+    @override
     def __setattr__(self, key: str, value: _MatchValue) -> None:
         """Set an attribute on the instance.
 
