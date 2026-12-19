@@ -11,7 +11,7 @@ if "%1"=="install" goto install
 if "%1"=="format" goto format
 if "%1"=="fix" goto fix
 if "%1"=="ruff-check" goto ruff-check
-if "%1"=="ty" goto ty-check
+if "%1"=="ty-check" goto ty-check
 if "%1"=="zizmor-check" goto zizmor-check
 if "%1"=="check" goto check
 if "%1"=="benchmark-test" goto benchmark-test
