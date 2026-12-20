@@ -20,6 +20,7 @@ from language_tool_python.exceptions import (
 )
 from language_tool_python.language_tag import LanguageTag
 from language_tool_python.server import (
+    _MAX_START_ATTEMPTS,
     LanguageTool,
     LanguageToolPublicAPI,
     _kill_processes,
@@ -985,6 +986,19 @@ class TestStartServerOnFreePort:
             pytest.raises(ServerError, match=err),
         ):
             lt._start_server_on_free_port()
+
+    def test_number_of_attempts_is_limited(self) -> None:
+        """ServerError is re-raised after the last attempt, even if ports remain."""
+        lt = _bare_lt(_available_ports=list(range(9000, 9100)))
+        err = "cannot start"
+        with (
+            patch.object(
+                lt, "_start_local_server", side_effect=ServerError(err)
+            ) as mock_start,
+            pytest.raises(ServerError, match=err),
+        ):
+            lt._start_server_on_free_port()
+        assert mock_start.call_count == _MAX_START_ATTEMPTS
 
 
 class TestQueryServerResponseHandling:
