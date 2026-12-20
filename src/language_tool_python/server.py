@@ -182,6 +182,9 @@ class LanguageTool:
     _new_spellings_persist: bool
     """A flag to indicate if new spellings should persist."""
 
+    _spelling_file_path: Path | None
+    """The spelling file where the new spellings were registered, if any."""
+
     _host: str
     """The host to use for the server."""
 
@@ -267,6 +270,7 @@ class LanguageTool:
         self._local_language_tool = None
         self._new_spellings = None
         self._new_spellings_persist = new_spellings_persist
+        self._spelling_file_path = None
         self._host = host or socket.gethostbyname("localhost")
         self._available_ports = random.sample(range(8081, 8999), (8999 - 8081))
         self._port = self._available_ports.pop()
@@ -952,18 +956,21 @@ class LanguageTool:
                 if len(existing_spellings) > 0:
                     spellings_file.write("\n")
                 spellings_file.write("\n".join(new_spellings))
+        # The language can change before the spellings are unregistered.
+        self._spelling_file_path = spelling_file_path
 
     def _unregister_spellings(self) -> None:
         """Unregister new spellings from the spelling file.
 
-        This method reads the current spellings from the spelling file, removes any
+        This method reads the current spellings from the spelling file where the new
+        spellings were registered (even if the language has changed since), removes any
         spellings that are present in the ``_new_spellings`` attribute, and writes the
         updated list back to the file.
         """
-        if self._new_spellings is None:
+        if self._new_spellings is None or self._spelling_file_path is None:
             return
 
-        spelling_file_path = self._get_valid_spelling_file_path()
+        spelling_file_path = self._spelling_file_path
         logger.debug("Unregistering new spellings at %s", spelling_file_path)
 
         with spelling_file_path.open("r", encoding="utf-8") as spellings_file:

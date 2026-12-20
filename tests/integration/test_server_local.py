@@ -170,6 +170,46 @@ def test_session_only_new_spellings() -> None:
             spelling_file.write(initial_spelling_file_contents)
 
 
+def test_session_only_new_spellings_after_language_change() -> None:
+    """Test that session-only new spellings are removed after a language change.
+
+    The words must be removed from the file of the language they were added to, and the
+    file of the new language must not be modified.
+
+    :raises AssertionError: If one of the spelling files is modified.
+    """
+    resource_path = (
+        get_language_tool_download_path()
+        / f"LanguageTool-{LTP_DOWNLOAD_VERSION}"
+        / "org"
+        / "languagetool"
+        / "resource"
+    )
+    paths = [
+        resource_path / language / "hunspell" / "spelling.txt"
+        for language in ("en", "fr")
+    ]
+    initial_contents = [path.read_bytes() for path in paths]
+
+    try:
+        with language_tool_python.LanguageTool(
+            "en-US",
+            new_spellings=["word1", "word2"],
+            new_spellings_persist=False,
+        ) as tool:
+            tool.language = "fr"
+
+        # Not compared directly, to avoid a huge diff if the test fails.
+        unchanged = [
+            path.read_bytes() == content
+            for path, content in zip(paths, initial_contents, strict=True)
+        ]
+        assert unchanged == [True, True]
+    finally:
+        for path, content in zip(paths, initial_contents, strict=True):
+            path.write_bytes(content)
+
+
 def test_new_spellins_in_es() -> None:
     """Test that new spellings are recognized in Spanish language.
 
