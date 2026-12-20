@@ -1,6 +1,7 @@
 """Integration tests for LanguageTool configuration options (require a local server)."""
 
 import re
+from pathlib import Path
 
 import pytest
 
@@ -186,3 +187,23 @@ def test_disabled_rule_in_config() -> None:
         text = "He realised that the organization was in jeopardy."
         matches = tool.check(text)
         assert len(matches) == 0
+
+
+def test_config_special_characters(tmp_path: Path) -> None:
+    r"""Test that the server reads non-ASCII characters and backslashes in the config.
+
+    The server does not start if it cannot find the ``languageModel`` directory, or if
+    ``\u`` in a value is read as an escape sequence.
+
+    :param tmp_path: Pytest fixture providing a temporary directory.
+    :raises AssertionError: If the text is not checked as expected.
+    """
+    model_path = tmp_path / "modèle 😀"
+    model_path.mkdir()
+    for config in (
+        {"languageModel": model_path},
+        {"blockedReferrers": "a\\users\\"},
+    ):
+        with language_tool_python.LanguageTool("en-US", config=config) as tool:
+            # Not a spelling error: they are not reported with an empty language model.
+            assert tool.check("This are wrong.")

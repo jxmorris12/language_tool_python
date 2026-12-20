@@ -42,17 +42,38 @@ def _reject_line_breaks(field_name: str, value: str) -> None:
     :type field_name: str
     :param value: The value of the configuration field to validate.
     :type value: str
-    :raises ValueError: If the value contains line break characters or ends with an odd
-        number of backslashes.
+    :raises ValueError: If the value contains line break characters.
     """
     if "\n" in value or "\r" in value:
         err = f"config {field_name} cannot contain line breaks"
         raise ValueError(err)
 
-    trailing_backslashes = len(value) - len(value.rstrip("\\"))
-    if trailing_backslashes % 2 == 1:
-        err = f"config {field_name} cannot end with an odd number of backslashes"
-        raise ValueError(err)
+
+def _escape_property(text: str, *, is_key: bool = False) -> str:
+    r"""Escape a key or a value for a Java ``.properties`` file.
+
+    LanguageTool loads its config file with ``java.util.Properties``, which reads it as
+    ISO-8859-1 and uses the backslash as an escape character. Characters that are not
+    printable ASCII are therefore written as ``\uXXXX`` (UTF-16 units).
+
+    :param text: The key or value to escape.
+    :type text: str
+    :param is_key: Whether the text is a key, in which spaces, separators and comment
+        markers must also be escaped.
+    :type is_key: bool
+    :return: The escaped text, containing only printable ASCII characters.
+    :rtype: str
+    """
+    escaped: list[str] = []
+    for index, char in enumerate(text):
+        if char == "\\" or (char == " " and index == 0) or (is_key and char in " :=#!"):
+            escaped.append(f"\\{char}")
+        elif " " <= char <= "~":
+            escaped.append(char)
+        else:
+            units = char.encode("utf-16-be", "surrogatepass").hex()
+            escaped.extend(f"\\u{units[i : i + 4]}" for i in range(0, len(units), 4))
+    return "".join(escaped)
 
 
 @dataclass(frozen=True)
@@ -131,19 +152,15 @@ def _comma_list_encoder(v: str | Iterable[str]) -> str:
 
 
 def _path_encoder(v: PathLike[str] | str) -> str:
-    r"""Encode a path value to a string.
-
-    Converts the input to a Path object, then to a string, and escapes all backslashes
-    by doubling them. This is useful for windows file paths and other contexts where
-    backslashes need to be escaped. (because they will be used by LT java binary)
+    """Encode a path value to a string.
 
     :param v: The path value to encode. Can be any type that Path accepts (str, Path,
         etc.).
     :type v: PathLike[str] | str
-    :return: The path as a string with escaped backslashes (e.g., "C:\\Users\\file").
+    :return: The path as a string.
     :rtype: str
     """
-    return str(Path(v)).replace("\\", "\\\\")
+    return str(Path(v))
 
 
 def _path_validator(v: PathLike[str] | str) -> None:
@@ -279,7 +296,8 @@ class LanguageToolConfig:
     """
 
     config: dict[str, str]
-    """Dictionary containing configuration keys and values."""
+    """Dictionary containing configuration keys and values, converted to strings. They
+    are only escaped when written to the file."""
 
     path: str
     """Path to the temporary file storing the configuration."""
@@ -308,11 +326,12 @@ class LanguageToolConfig:
         with tempfile.NamedTemporaryFile(
             mode="w",
             delete=False,
-            encoding="utf-8",
+            encoding="ascii",
         ) as tmp_file:
             # Write key=value entries as lines in temporary file.
             for key, value in self.config.items():
-                tmp_file.write(f"{key}={value}\n")
+                escaped_key = _escape_property(key, is_key=True)
+                tmp_file.write(f"{escaped_key}={_escape_property(value)}\n")
             temp_name = tmp_file.name
 
         logger.debug("Created temporary LanguageTool config file at %s", temp_name)
