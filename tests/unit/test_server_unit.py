@@ -187,6 +187,7 @@ def _bare_lt(**attrs: object) -> LanguageTool:
     lt._remote = False
     lt._new_spellings_persist = True
     lt._new_spellings = None
+    lt._spelling_file_path = None
     lt._url = _DEFAULT_URL
     lt._port = _DEFAULT_PORT
     lt._host = "127.0.0.1"
@@ -821,12 +822,31 @@ class TestUnregisterSpellingsBody:
         )
         spelling_path.parent.mkdir(parents=True)
         spelling_path.write_text("existing\nnewword\n", encoding="utf-8")
-        lt = _bare_lt(_new_spellings=["newword"])
-        lt._local_language_tool = _MockLocalLT(directory=tmp_path)  # ty: ignore[invalid-assignment]
+        lt = _bare_lt(_new_spellings=["newword"], _spelling_file_path=spelling_path)
         lt._unregister_spellings()
         content = spelling_path.read_text(encoding="utf-8")
         assert "newword" not in content
         assert "existing" in content
+
+    def test_language_changed_after_registration(self, tmp_path: Path) -> None:
+        """Words are removed from the file they were added to, and only from it."""
+        paths: dict[str, Path] = {}
+        for language, content in (("en", "existing\n"), ("fr", "mot\nnewword\n")):
+            path = tmp_path / "org" / "languagetool" / "resource" / language
+            path = path / "hunspell" / "spelling.txt"
+            path.parent.mkdir(parents=True)
+            path.write_text(content, encoding="utf-8")
+            paths[language] = path
+        lt = _bare_lt(_new_spellings=["newword"], _new_spellings_persist=False)
+        lt._local_language_tool = _MockLocalLT(directory=tmp_path)  # ty: ignore[invalid-assignment]
+        lt._register_spellings()
+        assert "newword" in paths["en"].read_text(encoding="utf-8")
+
+        lt._language = LanguageTag("fr", {"en", "fr"})
+        lt.close()
+
+        assert paths["en"].read_text(encoding="utf-8") == "existing\n"
+        assert paths["fr"].read_text(encoding="utf-8") == "mot\nnewword\n"
 
 
 class TestRegisterUnregisterSpellings:
