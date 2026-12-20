@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import http.server
+import subprocess
+import sys
+import threading
 import warnings
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
+import psutil
 import pytest
 import requests
 
@@ -1157,8 +1162,57 @@ class TestWaitForServerReady:
         lt = _bare_lt()
         lt._server = mock_proc  # ty: ignore[invalid-assignment]
         lt._session = _MockSession(get_response=r)
-        lt._wait_for_server_ready(timeout=10)
+        with patch(
+            "language_tool_python.server.is_process_listening", return_value=True
+        ):
+            lt._wait_for_server_ready(timeout=10)
         lt._server = None
+
+    def test_never_contacts_another_process_on_the_port(self) -> None:
+        """A foreign server answering on the port is neither accepted nor contacted."""
+        requests_received: list[str] = []
+
+        class _ForeignHandler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                requests_received.append(self.path)
+                self.send_response(200)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *_args: object) -> None:  # ty: ignore[incompatible-method-override]
+                pass
+
+        with (
+            http.server.HTTPServer(("127.0.0.1", 0), _ForeignHandler) as foreign,
+            subprocess.Popen(
+                [sys.executable, "-c", "input()"], stdin=subprocess.PIPE, text=True
+            ) as own_process,
+        ):
+            threading.Thread(target=foreign.serve_forever, daemon=True).start()
+            lt = _bare_lt(_session=requests.Session(), _port=foreign.server_port)
+            lt._url = f"http://127.0.0.1:{foreign.server_port}/v2/"
+            lt._server = own_process
+            try:
+                with pytest.raises(ServerError, match="did not become ready"):
+                    lt._wait_for_server_ready(timeout=1)
+            finally:
+                lt._server = None
+                lt._session.close()
+                own_process.kill()
+                foreign.shutdown()
+        assert requests_received == []
+
+    def test_unverifiable_port_owner_is_accepted_with_a_warning(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """When the OS denies the check, startup continues and a warning is logged."""
+        lt = _bare_lt()
+        with patch(
+            "language_tool_python.server.is_process_listening",
+            side_effect=psutil.AccessDenied(1),
+        ):
+            assert lt._server_owns_port(_MockProcess())  # ty: ignore[invalid-argument-type]
+        assert "Cannot verify" in caplog.text
 
     def test_sleeps_when_server_not_ready_yet(self) -> None:
         """time.sleep() is called when server responds but r.ok is False."""
@@ -1169,6 +1223,9 @@ class TestWaitForServerReady:
         lt._session = _MockSession(get_response=r)
         times: list[float] = [0.0, 0.0, 2.0]
         with (
+            patch(
+                "language_tool_python.server.is_process_listening", return_value=True
+            ),
             patch("language_tool_python.server.time.time", side_effect=times),
             patch("language_tool_python.server.time.sleep") as mock_sleep,
             pytest.raises(ServerError, match="did not become ready"),

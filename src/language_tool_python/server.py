@@ -29,6 +29,7 @@ from ._internals.utils import (
     FAILSAFE_LANGUAGE,
     external_stacklevel,
     get_locale_language,
+    is_process_listening,
     kill_process_force,
     parse_url,
     version_tuple,
@@ -1208,11 +1209,11 @@ class LanguageTool:
                 err = f"LanguageTool server exited early with code {ret}"
                 raise ServerError(err)
 
-            # Attempt to connect
-            with contextlib.suppress(requests.RequestException):
-                r = self._session.get(url, timeout=2)
-                if r.ok:
-                    return
+            if self._server_owns_port(self._server):
+                with contextlib.suppress(requests.RequestException):
+                    r = self._session.get(url, timeout=2)
+                    if r.ok:
+                        return
 
             time.sleep(0.2)
 
@@ -1222,6 +1223,26 @@ class LanguageTool:
             f"within {timeout} seconds"
         )
         raise ServerError(err)
+
+    def _server_owns_port(self, server: subprocess.Popen[str]) -> bool:
+        """Check that the server process is the one listening on the configured port.
+
+        If the operating system does not allow this check, a warning is logged and the
+        port is assumed to belong to the server.
+
+        :param server: The server process.
+        :type server: subprocess.Popen[str]
+        :return: False if the server process does not listen on the port, True
+            otherwise.
+        :rtype: bool
+        """
+        try:
+            return is_process_listening(server.pid, self._port)
+        except psutil.AccessDenied:
+            logger.warning(
+                "Cannot verify that the LanguageTool server owns port %s", self._port
+            )
+            return True
 
     def _server_is_alive(self) -> bool:
         """Check if the server is alive.
