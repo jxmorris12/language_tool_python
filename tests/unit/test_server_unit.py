@@ -1204,9 +1204,18 @@ class TestLanguageToolConstructorLocalServer:
             patch("language_tool_python.server.get_locale_language", return_value="en"),
             patch.object(LanguageTool, "_get_languages", return_value=_LANGUAGES),
             patch.object(LanguageTool, "_start_server_on_free_port") as mock_start,
-            LanguageTool() as _lt,
+            LanguageTool() as lt,
         ):
             mock_start.assert_called_once()
+            assert lt._session.trust_env is False
+
+    def test_remote_server_keeps_environment_settings(self) -> None:
+        """Proxy settings from the environment still apply to remote servers."""
+        with (
+            patch.object(LanguageTool, "_get_languages", return_value=_LANGUAGES),
+            LanguageTool("en", remote_server="http://fake/") as lt,
+        ):
+            assert lt._session.trust_env is True
 
     def test_constructor_registers_new_spellings_when_provided(self) -> None:
         """New spellings are registered when the new_spellings arg is non-empty."""

@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Fixed
+- Fixed local servers failing to start when a proxy that cannot reach them is configured in the environment.
+
+### Security
+- `language_tool_python.server.LanguageTool` no longer sends the requests for its local server, including the checked texts, through the proxy configured in the environment (e.g. `HTTP_PROXY`). Remote servers and downloads still use it.
+
 ## [4.0.0] - 2026-12-19
 
 ### Added
