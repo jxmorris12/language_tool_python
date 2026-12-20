@@ -12,6 +12,7 @@ from language_tool_python.config_file import (
     _bool_encoder,
     _comma_list_encoder,
     _encode_config,
+    _escape_property,
     _int_encoder,
     _is_lang_key,
     _number_encoder,
@@ -98,11 +99,10 @@ class TestPathEncoder:
         result = _path_encoder(tmp_path / "model")
         assert "model" in result
 
-    def test_backslash_escaped(self) -> None:
-        """Windows backslashes in path strings are escaped or converted."""
-        p = Path("C:\\Users\\test\\model")
-        result = _path_encoder(p)
-        assert "\\\\" in result or "/" in result
+    def test_backslashes_are_not_escaped(self) -> None:
+        """Backslashes are kept, as they are escaped when writing the file."""
+        path = "C:\\Users\\test\\model"
+        assert _path_encoder(path) == path
 
 
 class TestPathValidator:
@@ -137,24 +137,44 @@ class TestRejectLineBreaks:
         with pytest.raises(ValueError, match="line breaks"):
             _reject_line_breaks("field", value)
 
-    @pytest.mark.parametrize(
-        "value",
-        ["one\\", "three\\\\\\"],
-        ids=["one", "three"],
-    )
-    def test_raises_on_odd_trailing_backslashes(self, value: str) -> None:
-        """A value ending with an odd number of backslashes raises ValueError."""
-        with pytest.raises(ValueError, match="odd number of backslashes"):
-            _reject_line_breaks("field", value)
+    def test_accepts_trailing_backslash(self) -> None:
+        """A trailing backslash is accepted, as it is escaped in the file."""
+        _reject_line_breaks("field", "value\\")  # must not raise
+
+
+class TestEscapeProperty:
+    """Tests for the _escape_property() function."""
 
     @pytest.mark.parametrize(
-        "value",
-        ["no backslash at all", "two\\\\", "four\\\\\\\\"],
-        ids=["none", "two", "four"],
+        ("value", "expected"),
+        [
+            ("a.com,b.com", "a.com,b.com"),
+            ("a\\users", "a\\\\users"),
+            ("end\\", "end\\\\"),
+            ("modèle", "mod\\u00e8le"),
+            ("😀", "\\ud83d\\ude00"),
+            ("  two spaces", "\\  two spaces"),
+            ("a\tb", "a\\u0009b"),
+            ("a=b:c#d!", "a=b:c#d!"),
+        ],
+        ids=[
+            "plain",
+            "backslash",
+            "trailing_backslash",
+            "accent",
+            "emoji",
+            "leading_spaces",
+            "tab",
+            "separators",
+        ],
     )
-    def test_accepts_even_trailing_backslashes(self, value: str) -> None:
-        """A value ending with an even number of backslashes does not raise."""
-        _reject_line_breaks("field", value)  # must not raise
+    def test_escapes_value(self, value: str, expected: str) -> None:
+        """Only the characters that Java would read differently are escaped."""
+        assert _escape_property(value) == expected
+
+    def test_escapes_separators_in_key(self) -> None:
+        """Separators, spaces and comment markers are escaped in a key."""
+        assert _escape_property("#a b=c:d!", is_key=True) == "\\#a\\ b\\=c\\:d\\!"
 
 
 class TestIsLangKey:
@@ -318,3 +338,12 @@ class TestLanguageToolConfig:
         cfg = make_config({"lang-en-dictPath": str(tmp_path)})
         content = Path(cfg.path).read_text(encoding="utf-8")
         assert "lang-en-dictPath=" in content
+
+    def test_values_are_escaped_only_in_the_file(
+        self, make_config: Callable[[Mapping[str, ConfigValue]], LanguageToolConfig]
+    ) -> None:
+        """The .config attribute keeps the real value, and the file the escaped one."""
+        cfg = make_config({"blockedReferrers": ["é.com", "a\\users"]})
+        assert cfg.config == {"blockedReferrers": "é.com,a\\users"}
+        content = Path(cfg.path).read_bytes().rstrip()
+        assert content == b"blockedReferrers=\\u00e9.com,a\\\\users"

@@ -15,6 +15,7 @@ from language_tool_python.config_file import (
     LanguageToolConfig,
     _bool_encoder,
     _encode_config,
+    _escape_property,
     _int_encoder,
     _is_lang_key,
 )
@@ -55,27 +56,49 @@ def test_prop_config_value_with_linebreak_always_raises(
         LanguageToolConfig({"blockedReferrers": value})
 
 
-@given(
-    prefix=st.text(alphabet=st.characters(blacklist_characters="\r\n\\")),
-    count=st.integers(min_value=1, max_value=5),
+def _java_unescape(line: str) -> tuple[str, str]:
+    """Parse a line of a .properties file like java.util.Properties does."""
+    parts = [""]
+    chars = iter(line.lstrip(" \t\f"))
+    for char in chars:
+        if char == "\\":
+            escaped = next(chars)
+            if escaped == "u":
+                parts[-1] += chr(int("".join(next(chars) for _ in range(4)), 16))
+            else:
+                parts[-1] += {"t": "\t", "f": "\f"}.get(escaped, escaped)
+        elif char == "=" and len(parts) == 1:
+            parts.append("")
+        elif char in " \t\f" and len(parts) > 1 and not parts[-1]:
+            continue
+        else:
+            parts[-1] += char
+    key, value = (
+        part.encode("utf-16-be", "surrogatepass").decode("utf-16-be") for part in parts
+    )
+    return key, value
+
+
+_TEXT_WITHOUT_LINEBREAK = st.text(
+    alphabet=st.one_of(
+        st.sampled_from("\\ u=:#!\t\f"),
+        st.characters(blacklist_characters="\r\n", blacklist_categories=["Cs"]),
+    )
 )
-@settings(max_examples=200)
-def test_prop_config_odd_trailing_backslashes_always_raise(
-    prefix: str,
-    count: int,
-) -> None:
-    r"""Any config value ending with an odd number of backslashes must raise ValueError.
 
-    The value is constructed as ``prefix + '\\\\' * (2*count - 1)`` to guarantee
-    the trailing backslash count is always odd (1, 3, 5, 7, or 9).
 
-    :param prefix: A string with no backslashes or line-break characters.
-    :param count: Determines the odd backslash count: ``2*count - 1``.
-    :raises AssertionError: If ValueError is not raised.
+@given(key=_TEXT_WITHOUT_LINEBREAK, value=_TEXT_WITHOUT_LINEBREAK)
+@settings(max_examples=500)
+def test_prop_escaped_property_is_read_back_by_java(key: str, value: str) -> None:
+    """Any key and value without line breaks are read back unchanged by Java.
+
+    :param key: Arbitrary text without line breaks.
+    :param value: Arbitrary text without line breaks.
+    :raises AssertionError: If the line is not ASCII or is not read back unchanged.
     """
-    value = prefix + "\\" * (2 * count - 1)
-    with pytest.raises(ValueError, match="backslash"):
-        LanguageToolConfig({"blockedReferrers": value})
+    line = f"{_escape_property(key, is_key=True)}={_escape_property(value)}"
+    assert line.isascii()
+    assert _java_unescape(line) == (key, value)
 
 
 @given(
