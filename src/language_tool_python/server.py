@@ -28,6 +28,7 @@ from ._internals.compat import override
 from ._internals.utils import (
     FAILSAFE_LANGUAGE,
     external_stacklevel,
+    get_api_url,
     get_locale_language,
     kill_process_force,
     parse_url,
@@ -119,7 +120,8 @@ class LanguageTool:
     :param mother_tongue: The mother tongue of the user.
     :type mother_tongue: str | None
     :param remote_server: URL of a remote LanguageTool server. If provided, the local
-        server will not be started.
+        server will not be started. The URL can contain a path, and ``v2/`` is added to
+        it if it is missing.
     :type remote_server: str | None
     :param new_spellings: Custom spellings to be added to the LanguageTool server.
     :type new_spellings: list[str] | None
@@ -299,8 +301,7 @@ class LanguageTool:
 
         if remote_server is not None:
             self._remote = True
-            self._url = parse_url(remote_server)
-            self._url = urllib.parse.urljoin(self._url, "v2/")
+            self._url = get_api_url(parse_url(remote_server))
             self._update_remote_server_config(self._url)
         elif not self._server_is_alive():
             self._session.trust_env = False

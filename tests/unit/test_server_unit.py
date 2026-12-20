@@ -297,6 +297,33 @@ class TestLanguageToolConstructorValidation:
         ):
             assert lt.host == explicit_host
 
+    @pytest.mark.parametrize(
+        ("remote_server", "expected"),
+        [
+            ("https://h", "https://h/v2/"),
+            ("https://h/", "https://h/v2/"),
+            ("http://h:8081", "http://h:8081/v2/"),
+            ("https://h/languagetool", "https://h/languagetool/v2/"),
+            ("https://h/languagetool/", "https://h/languagetool/v2/"),
+            ("https://h/a/b", "https://h/a/b/v2/"),
+            ("https://h/v2", "https://h/v2/"),
+            ("https://h/v2/", "https://h/v2/"),
+            ("https://h/languagetool/v2", "https://h/languagetool/v2/"),
+            ("https://h/languagetool/v2/", "https://h/languagetool/v2/"),
+            ("https://h/my-v2", "https://h/my-v2/v2/"),
+            ("https://h/languagetool?a=b#c", "https://h/languagetool/v2/"),
+        ],
+    )
+    def test_remote_server_path_is_kept(
+        self, remote_server: str, expected: str
+    ) -> None:
+        """The path of the remote server is kept, and v2/ is added only if missing."""
+        with (
+            patch.object(LanguageTool, "_get_languages", return_value=_LANGUAGES),
+            LanguageTool("en", remote_server=remote_server) as lt,
+        ):
+            assert lt._url == expected
+
     def test_empty_new_spellings_ignored_with_remote_server(self) -> None:
         """An empty new_spellings list is accepted with a remote server."""
         with (

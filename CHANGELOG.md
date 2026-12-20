@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Fixed resources of a crashed local server not being released by `language_tool_python.server.LanguageTool.close`.
 - Fixed local servers failing to start when a proxy that cannot reach them is configured in the environment.
 - Fixed temporary spellings (`new_spellings_persist=False`) being removed from the wrong file when the language of `language_tool_python.server.LanguageTool` is changed before closing it. They stayed in the dictionary of the first language, and could delete existing words from the dictionary of the new one.
+- Fixed the last part of the path of `remote_server` being dropped when it has no trailing slash: `https://example.com/languagetool` now uses `https://example.com/languagetool/v2/` instead of `https://example.com/v2/`. `v2/` is also no longer added twice when the URL already ends with it.
 
 ### Security
 - A local server process that has already finished is no longer killed by PID, at exit or when restarting the server. The PID could have been reused by an unrelated process.
