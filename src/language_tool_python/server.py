@@ -289,6 +289,7 @@ class LanguageTool:
             self._url = urllib.parse.urljoin(self._url, "v2/")
             self._update_remote_server_config(self._url)
         elif not self._server_is_alive():
+            self._session.trust_env = False
             self._url = f"http://{self._host}:{self._port}/v2/"
             self._start_server_on_free_port()
         if language is None:

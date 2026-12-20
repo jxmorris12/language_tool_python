@@ -384,6 +384,9 @@ You can also route requests through an HTTP proxy:
    ``proxies`` can only be used together with ``remote_server``. Passing ``proxies``
    without ``remote_server`` raises ``ValueError``.
 
+   Proxies set in the environment (e.g. ``HTTP_PROXY``) also apply to remote servers and
+   to the LanguageTool download, but never to the local server.
+
 Inspecting a Match object
 --------------------------
 

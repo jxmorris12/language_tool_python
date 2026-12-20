@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import http.server
+import threading
 import time
 from typing import TYPE_CHECKING
 
@@ -12,6 +14,8 @@ from language_tool_python.download_lt import LTP_DOWNLOAD_VERSION
 
 if TYPE_CHECKING:
     import subprocess
+
+    import pytest
 
 
 def test_process_starts_and_stops_in_context_manager() -> None:
@@ -74,6 +78,44 @@ def test_local_client_server_connection() -> None:
         url = f"http://{tool1.host}:{tool1.port}/"
         with language_tool_python.LanguageTool("en-US", remote_server=url) as tool2:
             assert len(tool2.check("helo darknes my old frend"))
+
+
+def test_environment_proxy_is_not_used_for_local_server(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Test that texts for the local server never go through an environment proxy.
+
+    :param monkeypatch: Fixture used to set the proxy environment variables.
+    :raises AssertionError: If the proxy receives a request or the check fails.
+    """
+    proxied_requests: list[str] = []
+
+    class _ProxyHandler(http.server.BaseHTTPRequestHandler):
+        def _answer(self) -> None:
+            proxied_requests.append(self.path)
+            # Succeed, so that a regression fails at once instead of trying every port.
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        do_GET = do_POST = _answer  # noqa: N815  # names required by the base class
+
+        def log_message(self, *_args: object) -> None:  # ty: ignore[incompatible-method-override]
+            pass
+
+    with http.server.HTTPServer(("127.0.0.1", 0), _ProxyHandler) as proxy:
+        threading.Thread(target=proxy.serve_forever, daemon=True).start()
+        for name in ("HTTP_PROXY", "ALL_PROXY"):
+            monkeypatch.setenv(name, f"http://127.0.0.1:{proxy.server_port}")
+            monkeypatch.setenv(name.lower(), f"http://127.0.0.1:{proxy.server_port}")
+        for name in ("NO_PROXY", "no_proxy"):
+            monkeypatch.delenv(name, raising=False)
+        try:
+            with language_tool_python.LanguageTool("en-US") as tool:
+                assert len(tool.check("This is noot okay.")) == 1
+        finally:
+            proxy.shutdown()
+    assert proxied_requests == []
 
 
 def test_session_only_new_spellings() -> None:
