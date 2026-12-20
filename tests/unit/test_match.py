@@ -433,11 +433,30 @@ class TestGetLineAndColumn:
         assert line == 1
         assert col > 0
 
-    def test_context_not_in_text_raises(self) -> None:
-        """Passing unrelated text raises ValueError."""
-        m = _make_match()
-        with pytest.raises(ValueError, match="does not match the context"):
-            m.get_line_and_column("completely different text here blah blah")
+    @pytest.mark.parametrize(
+        ("before", "expected"),
+        [
+            ("", (1, 1)),
+            ("First line.\n", (2, 1)),
+            ("First line.\nThis is ", (2, 9)),
+            ("😀 First line.\n\n😀 is ", (3, 6)),
+        ],
+    )
+    def test_position(self, before: str, expected: tuple[int, int]) -> None:
+        """Lines and columns start at 1 and are counted in Python characters."""
+        m = _make_match_between(before, "noot", " okay.")
+        assert m.get_line_and_column(before + "noot okay.") == expected
+
+    def test_context_with_cut_emoji(self) -> None:
+        """An emoji cut in half by LanguageTool in the context is not a problem."""
+        text = "First line.\nThis is noot okay 😀😀"
+        attrib = _make_attrib(
+            offset=text.index("noot"),
+            context_text="...This is noot okay 😀?...",
+            context_offset=11,
+        )
+        m = Match(attrib, four_byte_char_positions(text))
+        assert m.get_line_and_column(text) == (2, 9)
 
 
 class TestSelectReplacement:

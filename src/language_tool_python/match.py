@@ -23,8 +23,6 @@ __all__ = ["Match", "four_byte_char_positions", "is_check_match"]
 logger = logging.getLogger(__name__)
 
 _UTF8_4_BYTE_LENGTH = 4
-_CONTEXT_PREFIX_SUFFIX_LENGTH = 3
-_CONTEXT_WITH_ADDITIONS_MIN_LENGTH = 6
 _MatchValue = str | int | list[str]
 
 
@@ -376,24 +374,18 @@ class Match:  # noqa: PLW1641  # Doesn't implement hash because it's mutable
         ]
 
     def get_line_and_column(self, original_text: str) -> tuple[int, int]:
-        """Return the line and column number of the error in the context.
+        """Return the line and column number of the error in the original text.
+
+        Both numbers start at 1.
 
         :param original_text: The original text in which the error occurred. We need
             this to calculate the line and column number, because the context has no
-            more newline characters.
+            more newline characters. It must be the text that was checked: this is not
+            verified, and another text gives a meaningless result.
         :type original_text: str
         :return: A tuple containing the line and column number of the error.
         :rtype: tuple[int, int]
-        :raises ValueError: If the original text does not contain the match context.
         """
-        context_without_additions = (
-            self.context[_CONTEXT_PREFIX_SUFFIX_LENGTH:-_CONTEXT_PREFIX_SUFFIX_LENGTH]
-            if len(self.context) > _CONTEXT_WITH_ADDITIONS_MIN_LENGTH
-            else self.context
-        )
-        if context_without_additions not in original_text.replace("\n", " "):
-            err = "The original text does not match the context of the error"
-            raise ValueError(err)
         line = original_text.count("\n", 0, self.offset)
         column = self.offset - original_text.rfind("\n", 0, self.offset)
         return line + 1, column

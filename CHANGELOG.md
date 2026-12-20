@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Fixed `correct` deleting characters after an error that contains a 4-byte character, such as an emoji. `language_tool_python.match.Match.error_length` is now a number of Python characters.
 - Fixed `language_tool_python.match.Match.offset_in_context` and `matched_text` being shifted when the context contains a 4-byte character before the error.
 - Fixed the alignment of the `^` marker in the string representation of `language_tool_python.match.Match` after wide characters, such as Chinese characters. It can still be misaligned with characters made of several code points, such as joined emoji.
+- Fixed `language_tool_python.match.Match.get_line_and_column` and the CLI crashing with a `ValueError` when LanguageTool cuts an emoji in half in the context. `get_line_and_column` no longer verifies that the given text matches the context, and no longer raises `ValueError`.
 - Fixed a local server that cannot start being retried on up to 918 ports. `language_tool_python.exceptions.ServerError` is now raised after 5 failed attempts.
 - Fixed local servers that are too slow to start being left running while another port is tried. They are now killed immediately.
 - Fixed resources of a crashed local server not being released by `language_tool_python.server.LanguageTool.close`.

@@ -169,3 +169,18 @@ def test_cli_remote_error(remote_server: tuple[str, int]) -> None:
         "This is noot okay.\n",
     )
     assert code != 0
+
+
+def test_cli_context_with_cut_emoji(capsys: pytest.CaptureFixture[str]) -> None:
+    """Test that the CLI reports errors whose context ends in the middle of an emoji.
+
+    LanguageTool shortens the context to a fixed size, which can cut an emoji in half.
+
+    :param capsys: Pytest fixture capturing the output of the CLI.
+    :raises AssertionError: If the error is not reported at the right position.
+    """
+    before = "This is the start. " + "word " * 7 + "xxxx "
+    text = before + "noot okay " + "😀" * 24 + " end of it.\n"
+
+    assert main_with_stdin(["-l", "en-US", "-"], text) == 2  # noqa: PLR2004
+    assert f":1:{len(before) + 1}: MORFOLOGIK_RULE_EN_US" in capsys.readouterr().out
