@@ -17,6 +17,7 @@ from language_tool_python.exceptions import PathError
 __all__ = [
     "SupportsBool",
     "external_stacklevel",
+    "get_api_url",
     "get_env_float",
     "get_env_int",
     "get_language_tool_download_path",
@@ -126,6 +127,24 @@ def parse_url(url_str: str) -> str:
         raise ValueError(err)
 
     return parsed.geturl()
+
+
+def get_api_url(server_url: str) -> str:
+    """Return the base URL of the LanguageTool API for the given server URL.
+
+    The path of the server URL is kept, and ``v2`` is added to it unless it already ends
+    with it. The query and the fragment are removed.
+
+    :param server_url: The URL of the server, as returned by :func:`parse_url`.
+    :type server_url: str
+    :return: The base URL of the API, with a trailing slash.
+    :rtype: str
+    """
+    parsed = urllib.parse.urlsplit(server_url)
+    path = parsed.path.rstrip("/")
+    if not path.endswith("/v2"):
+        path += "/v2"
+    return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, f"{path}/", "", ""))
 
 
 def get_env_int(env_var: str, default: int) -> int:
