@@ -64,6 +64,10 @@ logger = logging.getLogger(__name__)
 
 _HTTP_STATUS_RATE_LIMIT = 426
 
+# Maximum number of ports tried when starting the local server. They are picked at
+# random, so if several fail in a row, the port is probably not the cause.
+_MAX_START_ATTEMPTS = 5
+
 # Keep track of running server PIDs in a global list. This way,
 # we can ensure they're killed on exit.
 _RUNNING_SERVER_PROCESSES: list[psutil.Popen] = []
@@ -1111,19 +1115,21 @@ class LanguageTool:
     def _start_server_on_free_port(self) -> None:
         """Attempt to start the server on a free port within the specified range.
 
-        This method continuously tries to start the local server on the current host and
-        port. If the port is already in use, it increments the port number and tries
-        again until a free port is found or the maximum port number is reached.
+        This method tries to start the local server on the current host and port. If it
+        fails, for example because the port is already in use, it tries again with
+        another port, up to ``_MAX_START_ATTEMPTS`` attempts in total.
 
-        :raises ServerError: If the server cannot be started and the maximum port number
-            is reached.
+        :raises ServerError: If the server cannot be started after the maximum number of
+            attempts, or if no port remains.
         """
+        attempts = 0
         while True:
+            attempts += 1
             try:
                 self._start_local_server()
                 break
             except ServerError:
-                if len(self._available_ports) > 0:
+                if attempts < _MAX_START_ATTEMPTS and len(self._available_ports) > 0:
                     old_port = self._port
                     self._port = self._available_ports.pop()
                     self._url = f"http://{self._host}:{self._port}/v2/"

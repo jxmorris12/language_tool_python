@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 ## [Unreleased]
 
 ### Fixed
+- Fixed a local server that cannot start being retried on up to 918 ports. `language_tool_python.exceptions.ServerError` is now raised after 5 failed attempts.
 - Fixed local servers that are too slow to start being left running while another port is tried. They are now killed immediately.
 - Fixed resources of a crashed local server not being released by `language_tool_python.server.LanguageTool.close`.
 - Fixed local servers failing to start when a proxy that cannot reach them is configured in the environment.
