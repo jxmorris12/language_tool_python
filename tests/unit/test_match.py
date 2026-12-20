@@ -12,6 +12,7 @@ from language_tool_python.match import (
     four_byte_char_positions,
     is_check_match,
 )
+from language_tool_python.utils import correct
 
 if TYPE_CHECKING:
     from language_tool_python._internals.api_types import CheckMatch
@@ -57,6 +58,27 @@ def _make_attrib(  # noqa: PLR0913
         "ignoreForIncompleteSentence": False,
         "contextForSureMatch": 0,
     }
+
+
+def _utf16_length(text: str) -> int:
+    """Return the length of a text as counted by LanguageTool."""
+    return len(text.encode("utf-16-le")) // 2
+
+
+def _make_match_between(
+    before: str, error: str, after: str, *, context_start: int = 0
+) -> Match:
+    """Build the match LanguageTool would return for an error inside a text."""
+    text = before + error + after
+    attrib = _make_attrib(
+        replacements=["fixed"],
+        offset=_utf16_length(before),
+        length=_utf16_length(error),
+        context_text="..." + text[context_start:],
+        context_offset=3 + _utf16_length(before[context_start:]),
+        sentence=text,
+    )
+    return Match(attrib, four_byte_char_positions(text))
 
 
 def _make_match(text: str = "This is noot okay.", **kwargs: object) -> Match:
@@ -155,6 +177,61 @@ class TestMatchInit:
         )
         assert m1.offset == _DEFAULT_OFFSET
         assert m2.offset == explicit_offset
+
+
+class TestUtf16Conversion:
+    """Tests for the conversion of LanguageTool positions to Python positions."""
+
+    @pytest.mark.parametrize(
+        ("before", "error", "after"),
+        [
+            ("This is ", "noot", " okay."),
+            ("😀😀 This is ", "noot", " okay."),
+            ("Il a dit ", "😀!", " Voilà."),
+            ("x ", "teh😀", " end"),
+            ("x ", "a😀b😀c", "😀 end"),
+            ("😀", "😀", "😀"),
+            ("", "𐐷𐐷 𐐷𐐷", " a lot"),
+        ],
+    )
+    def test_positions_and_correction(
+        self, before: str, error: str, after: str
+    ) -> None:
+        """The error is located exactly, wherever the 4-byte characters are."""
+        match = _make_match_between(before, error, after)
+        assert match.offset == len(before)
+        assert match.error_length == len(error)
+        assert match.matched_text == error
+        assert correct(before + error + after, [match]) == f"{before}fixed{after}"
+
+    def test_shortened_context_has_its_own_positions(self) -> None:
+        """Characters left out of the context do not shift the context offset."""
+        before = "😀😀😀 start 😀 is "
+        match = _make_match_between(before, "noot", " okay.", context_start=10)
+        assert match.offset == len(before)
+        assert match.context == "...😀 is noot okay."
+        assert match.matched_text == "noot"
+
+
+class TestMarkerAlignment:
+    """Tests for the marker under the error in the string representation."""
+
+    @pytest.mark.parametrize(
+        ("before", "error", "indent", "length"),
+        [
+            ("ab ", "noot", 6, 4),
+            ("😀😀 ", "noot", 8, 4),  # an emoji takes two columns
+            ("你好 ", "noot", 8, 4),  # so does a Chinese character
+            ("𐐷𐐷 ", "noot", 6, 4),  # 4 bytes, but only one column
+            ("ab ", "😀!", 6, 3),
+        ],
+    )
+    def test_marker_is_under_the_error(
+        self, before: str, error: str, indent: int, length: int
+    ) -> None:
+        """The marker follows the columns used in a terminal."""
+        match = _make_match_between(before, error, " end")
+        assert str(match).splitlines()[-1] == " " * indent + "^" * length
 
 
 class TestFourByteCharPositions:
