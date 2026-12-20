@@ -21,6 +21,7 @@ __all__ = [
     "get_env_int",
     "get_language_tool_download_path",
     "get_locale_language",
+    "is_process_listening",
     "kill_process_force",
     "parse_url",
     "version_tuple",
@@ -256,6 +257,44 @@ def kill_process_force(
             child.kill()
     with contextlib.suppress(psutil.NoSuchProcess):
         proc.kill()
+
+
+def is_process_listening(pid: int, port: int) -> bool:
+    """Check whether a process, or one of its children, listens on a TCP port.
+
+    :param pid: The process ID of the process to inspect.
+    :type pid: int
+    :param port: The TCP port number.
+    :type port: int
+    :return: True if the process tree listens on the port, False otherwise (including
+        when the process no longer exists).
+    :rtype: bool
+    :raises psutil.AccessDenied: If the operating system refuses to list the sockets of
+        a process and no other process of the tree is known to listen on the port.
+    """
+    try:
+        root = psutil.Process(pid)
+        processes = [root, *root.children(recursive=True)]
+    except psutil.NoSuchProcess:
+        return False
+
+    denied: psutil.AccessDenied | None = None
+    for proc in processes:
+        try:
+            connections = proc.net_connections(kind="tcp")
+        except psutil.NoSuchProcess:
+            continue
+        except psutil.AccessDenied as e:
+            denied = e
+            continue
+        if any(
+            conn.status == psutil.CONN_LISTEN and conn.laddr and conn.laddr.port == port
+            for conn in connections
+        ):
+            return True
+    if denied is not None:
+        raise denied
+    return False
 
 
 @runtime_checkable

@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import http.server
+import threading
 import time
 from typing import TYPE_CHECKING
+from unittest.mock import patch
 
 import language_tool_python
 from language_tool_python._internals.utils import get_language_tool_download_path
@@ -74,6 +77,49 @@ def test_local_client_server_connection() -> None:
         url = f"http://{tool1.host}:{tool1.port}/"
         with language_tool_python.LanguageTool("en-US", remote_server=url) as tool2:
             assert len(tool2.check("helo darknes my old frend"))
+
+
+def test_port_used_by_another_process_is_skipped() -> None:
+    """Test that a port already served by another process is not used.
+
+    The other server answers every request successfully, as a process listening on the
+    port before LanguageTool would. The tool must move on to the next port without
+    sending anything to it.
+
+    :raises AssertionError: If the other server is used or receives a request.
+    """
+    requests_received: list[str] = []
+
+    class _ForeignHandler(http.server.BaseHTTPRequestHandler):
+        def _answer(self) -> None:
+            requests_received.append(self.path)
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        do_GET = do_POST = _answer  # noqa: N815  # names required by the base class
+
+    with (
+        http.server.HTTPServer(("127.0.0.1", 0), _ForeignHandler) as foreign,
+        http.server.HTTPServer(("127.0.0.1", 0), _ForeignHandler) as placeholder,
+    ):
+        free_port = placeholder.server_port
+        placeholder.server_close()
+        threading.Thread(target=foreign.serve_forever, daemon=True).start()
+        try:
+            # Ports are taken from the end of the list.
+            with (
+                patch(
+                    "language_tool_python.server.random.sample",
+                    return_value=[free_port, foreign.server_port],
+                ),
+                language_tool_python.LanguageTool("en-US") as tool,
+            ):
+                assert tool.port == free_port
+                assert len(tool.check("This is noot okay.")) == 1
+        finally:
+            foreign.shutdown()
+    assert requests_received == []
 
 
 def test_session_only_new_spellings() -> None:

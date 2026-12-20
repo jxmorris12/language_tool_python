@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Security
+- `language_tool_python.server.LanguageTool` now checks that the local server process it started is the one listening on the selected port before sending anything to it. Previously, another process already listening on that randomly chosen port could be mistaken for the local server and receive the texts to check.
+
 ## [4.0.0] - 2026-12-19
 
 ### Added

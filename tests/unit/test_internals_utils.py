@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import locale
+import os
+import socket
 from pathlib import Path
+from types import SimpleNamespace
 
 import psutil
 import pytest
@@ -15,6 +18,7 @@ from language_tool_python._internals.utils import (
     get_env_int,
     get_language_tool_download_path,
     get_locale_language,
+    is_process_listening,
     kill_process_force,
     parse_url,
     version_tuple,
@@ -331,6 +335,96 @@ class _MockPsutilProcess:
         if self._raise_on_kill:
             raise psutil.NoSuchProcess(self.pid)
         self.killed = True
+
+
+class _MockListeningProcess:
+    """Stand-in for psutil.Process with configurable children and sockets."""
+
+    def __init__(
+        self,
+        port: int | None = None,
+        children: list[_MockListeningProcess] | None = None,
+        error: psutil.Error | None = None,
+    ) -> None:
+        """Initialise with a listening port, children, or an error to raise."""
+        self._port = port
+        self._children = children or []
+        self._error = error
+
+    def children(self, *, recursive: bool = False) -> list[_MockListeningProcess]:  # noqa: ARG002
+        """Return the configured child processes."""
+        return self._children
+
+    def net_connections(self, kind: str) -> list[SimpleNamespace]:  # noqa: ARG002
+        """Return one listening socket if a port is set, or raise the error."""
+        if self._error is not None:
+            raise self._error
+        if self._port is None:
+            return []
+        laddr = SimpleNamespace(ip="127.0.0.1", port=self._port)
+        return [SimpleNamespace(status=psutil.CONN_LISTEN, laddr=laddr)]
+
+
+class TestIsProcessListening:
+    """Tests for is_process_listening() port ownership check."""
+
+    def _check(self, monkeypatch: pytest.MonkeyPatch, root: object) -> bool:
+        """Run the check on port 8081 against a mocked process tree."""
+
+        def _fake_process(_pid: int) -> object:
+            return root
+
+        monkeypatch.setattr(psutil, "Process", _fake_process)
+        return is_process_listening(1, 8081)
+
+    def test_real_socket_is_detected_only_while_listening(self) -> None:
+        """A real socket counts once it listens, not when it is merely bound."""
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port: object = sock.getsockname()[1]
+            assert isinstance(port, int)
+            assert not is_process_listening(os.getpid(), port)
+            sock.listen()
+            assert is_process_listening(os.getpid(), port)
+
+    def test_child_process_is_included(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A port held by a child process (java launcher) belongs to the tree."""
+        child = _MockListeningProcess(port=8081)
+        assert self._check(monkeypatch, _MockListeningProcess(children=[child]))
+
+    def test_other_port_is_rejected(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Listening on a different port is not enough."""
+        assert not self._check(monkeypatch, _MockListeningProcess(port=8082))
+
+    def test_missing_process(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A process that no longer exists does not listen."""
+
+        def _raise(pid: int) -> None:
+            raise psutil.NoSuchProcess(pid)
+
+        monkeypatch.setattr(psutil, "Process", _raise)
+        assert not is_process_listening(1, 8081)
+
+    def test_process_exiting_during_check(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A process that disappears while being inspected is skipped."""
+        root = _MockListeningProcess(error=psutil.NoSuchProcess(1))
+        assert not self._check(monkeypatch, root)
+
+    def test_access_denied_is_raised(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """An inconclusive check is reported to the caller, not hidden."""
+        root = _MockListeningProcess(error=psutil.AccessDenied(1))
+        with pytest.raises(psutil.AccessDenied):
+            self._check(monkeypatch, root)
+
+    def test_access_denied_is_ignored_when_child_listens(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A conclusive answer from a child wins over a denied parent."""
+        child = _MockListeningProcess(port=8081)
+        root = _MockListeningProcess(children=[child], error=psutil.AccessDenied(1))
+        assert self._check(monkeypatch, root)
 
 
 class TestKillProcessForce:
