@@ -13,8 +13,7 @@ from language_tool_python._internals.utils import get_language_tool_download_pat
 from language_tool_python.download_lt import LTP_DOWNLOAD_VERSION
 
 if TYPE_CHECKING:
-    import subprocess
-
+    import psutil
     import pytest
 
 
@@ -29,7 +28,7 @@ def test_process_starts_and_stops_in_context_manager() -> None:
         continues running after context manager exit.
     """
     with language_tool_python.LanguageTool("en-US") as tool:
-        proc: subprocess.Popen[str] | None = tool._server
+        proc: psutil.Popen | None = tool._server
         if proc is None:
             err = "tool._server is None after creation"
             raise AssertionError(err)
@@ -50,7 +49,7 @@ def test_process_starts_and_stops_on_close() -> None:
         continues running after close() is called.
     """
     tool = language_tool_python.LanguageTool("en-US")
-    proc: subprocess.Popen[str] | None = tool._server
+    proc: psutil.Popen | None = tool._server
     if proc is None:
         err = "tool._server is None after creation"
         raise AssertionError(err)

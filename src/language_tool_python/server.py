@@ -66,24 +66,30 @@ _HTTP_STATUS_RATE_LIMIT = 426
 
 # Keep track of running server PIDs in a global list. This way,
 # we can ensure they're killed on exit.
-_RUNNING_SERVER_PROCESSES: list[subprocess.Popen[str]] = []
+_RUNNING_SERVER_PROCESSES: list[psutil.Popen] = []
 
 
-def _kill_processes(processes: list[subprocess.Popen[str]]) -> None:
+def _kill_processes(processes: list[psutil.Popen]) -> None:
     """Kill all running server processes.
 
     This function iterates over the list of running server processes and forcefully
-    kills each process by its PID.
+    kills each process. Processes that have already finished are skipped, and so are
+    unrelated processes that received the PID of a finished one.
 
-    :param processes: A list of subprocess.Popen objects representing the running server
+    :param processes: A list of psutil.Popen objects representing the running server
         processes.
-    :type processes: list[subprocess.Popen[str]]
+    :type processes: list[psutil.Popen]
     """
     for p in processes:
-        with contextlib.suppress(psutil.NoSuchProcess):
-            kill_process_force(pid=p.pid)
-        # Wait to avoid zombies
-        with contextlib.suppress(subprocess.TimeoutExpired):
+        # Once finished, the PID may belong to an unrelated process.
+        if p.poll() is not None:
+            continue
+        # The PID normally stays ours until poll() or wait() collects the process, but
+        # other code can collect it first (e.g. if SIGCHLD is ignored). psutil.Popen
+        # remembers the creation time, and raises NoSuchProcess if the PID was reused.
+        with contextlib.suppress(psutil.NoSuchProcess, psutil.TimeoutExpired):
+            kill_process_force(proc=p)
+            # Wait to avoid zombies
             p.wait(timeout=5)
 
 
@@ -157,7 +163,7 @@ class LanguageTool:
     _port: int
     """The port number to use for the server."""
 
-    _server: subprocess.Popen[str] | None
+    _server: psutil.Popen | None
     """The server process."""
 
     _language_tool_download_version: str
@@ -382,12 +388,13 @@ class LanguageTool:
 
         This method performs the following actions:
         1. Closes the HTTP session to release connection pool resources cleanly.
-        2. Checks if the server is alive, not remote and terminates it if necessary.
+        2. If the server is local, terminates it if it is still running and releases its
+        resources.
         3. If new spellings are not set to persist and there are new spellings,
         it unregisters the spellings and clears the list of new spellings.
         """
         self._session.close()
-        if self._remote is not True and self._server_is_alive():
+        if self._remote is not True:
             self._terminate_server()
         if (
             not self._new_spellings_persist
@@ -1162,7 +1169,7 @@ class LanguageTool:
             )
             raise PathError(err) from e
         else:
-            self._server = subprocess.Popen(  # noqa: S603  # server_cmd is constructed internally -> trusted
+            self._server = psutil.Popen(
                 server_cmd,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.DEVNULL,
@@ -1172,7 +1179,11 @@ class LanguageTool:
             )
             _RUNNING_SERVER_PROCESSES.append(self._server)
 
-            self._wait_for_server_ready()
+            try:
+                self._wait_for_server_ready()
+            except BaseException:  # also clean up on KeyboardInterrupt
+                self._terminate_server()
+                raise
 
     def _wait_for_server_ready(self, timeout: int = 15) -> None:
         """Wait for the LanguageTool server to become ready and responsive.
@@ -1238,8 +1249,9 @@ class LanguageTool:
         """Terminates the server process.
 
         This method performs the following steps:
-        1. Attempts to terminate the server process gracefully.
-        2. Closes associated file descriptor (stdin).
+        1. Kills the server process if it is still running.
+        2. Removes it from the list of processes to kill at exit.
+        3. Closes associated file descriptor (stdin).
         """
         if self._server:
             logger.info("Terminating LanguageTool server on port %s", self._port)
