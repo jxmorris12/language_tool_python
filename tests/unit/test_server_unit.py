@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 import warnings
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
+import psutil
 import pytest
 import requests
 
@@ -24,7 +27,7 @@ from language_tool_python.server import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
     from pathlib import Path
 
 
@@ -93,11 +96,12 @@ class _MockSession(requests.Session):
 
 
 class _MockProcess:
-    """Minimal stand-in for subprocess.Popen[str] used in server tests."""
+    """Minimal stand-in for psutil.Popen used in server tests."""
 
     def __init__(self, poll_return: int | None = None) -> None:
         """Initialise with a fixed poll return value."""
-        self.pid: int = 12345
+        # Larger than any real PID, so that no real process can ever be killed.
+        self.pid: int = 999_999_999
         self.stdin: None = None
         self.returncode: int | None = poll_return
         self._poll_return = poll_return
@@ -204,6 +208,20 @@ def _bare_lt(**attrs: object) -> LanguageTool:
     for k, v in attrs.items():
         setattr(lt, k, v)
     return lt
+
+
+@pytest.fixture
+def live_process() -> Iterator[psutil.Popen]:
+    """Run a child process that stays alive until it is killed."""
+    with psutil.Popen(
+        [sys.executable, "-c", "import time; time.sleep(60)"],
+        stdin=subprocess.PIPE,
+        text=True,
+    ) as process:
+        yield process
+        if process.poll() is None:
+            # Use a new handle, as a test may have altered this one.
+            psutil.Process(process.pid).kill()
 
 
 def _start_fails_once_then_succeeds() -> Callable[[], None]:
@@ -1022,12 +1040,33 @@ class TestQueryServerResponseHandling:
 
 
 class TestKillProcesses:
-    """Tests for _kill_processes() iteration and wait logic."""
+    """Tests for _kill_processes(), using real child processes."""
 
-    def test_suppresses_no_such_process_and_calls_wait(self) -> None:
-        """_kill_processes() iterates, suppresses NoSuchProcess, and calls p.wait()."""
-        mock_proc = _MockProcess()
-        _kill_processes([mock_proc])  # ty: ignore[invalid-argument-type]
+    def test_kills_running_process(self, live_process: psutil.Popen) -> None:
+        """A process that is still running is killed and waited for."""
+        _kill_processes([live_process])
+        assert live_process.returncode is not None
+
+    def test_does_not_kill_process_reusing_the_pid(
+        self, live_process: psutil.Popen
+    ) -> None:
+        """A finished server is skipped, as its PID may belong to another process."""
+        finished = _MockProcess(poll_return=1)
+        finished.pid = live_process.pid
+        _kill_processes([finished])  # ty: ignore[invalid-argument-type]
+        # A killed process may need some time to be reported as finished.
+        with pytest.raises(psutil.TimeoutExpired):
+            live_process.wait(timeout=0.5)
+
+    def test_does_not_kill_process_with_another_creation_time(
+        self, live_process: psutil.Popen, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A reused PID is detected even if poll() did not report the server's end."""
+        # As if the server had been created at another time than the live process.
+        monkeypatch.setattr(live_process, "_ident", (live_process.pid, -1.0))
+        _kill_processes([live_process])
+        with pytest.raises(subprocess.TimeoutExpired):
+            live_process._Popen__subproc.wait(timeout=0.5)
 
 
 class TestTerminateServer:
@@ -1113,15 +1152,75 @@ class TestStartLocalServerSuccess:
                 "language_tool_python.server.LocalLanguageTool.from_version_name",
                 return_value=_MockLocalLTWithCmd(),
             ),
-            patch(
-                "language_tool_python.server.subprocess.Popen", return_value=mock_proc
-            ),
+            patch("language_tool_python.server.psutil.Popen", return_value=mock_proc),
             patch("language_tool_python.server._RUNNING_SERVER_PROCESSES", running),
             patch.object(lt, "_wait_for_server_ready"),
         ):
             lt._start_local_server()
         assert mock_proc in running
         lt._server = None
+
+
+class TestServerCleanup:
+    """Tests for the cleanup of servers that failed to start or crashed."""
+
+    @pytest.mark.parametrize("error", [ServerError("too slow"), KeyboardInterrupt()])
+    def test_failed_start_kills_the_server(
+        self, live_process: psutil.Popen, error: BaseException
+    ) -> None:
+        """A server that is not ready in time is killed and forgotten."""
+        running: list[object] = []
+        lt = _bare_lt()
+        with (
+            patch(
+                "language_tool_python.server.LocalLanguageTool.from_version_name",
+                return_value=_MockLocalLTWithCmd(),
+            ),
+            patch(
+                "language_tool_python.server.psutil.Popen",
+                return_value=live_process,
+            ),
+            patch("language_tool_python.server._RUNNING_SERVER_PROCESSES", running),
+            patch.object(lt, "_wait_for_server_ready", side_effect=error),
+            pytest.raises(type(error)),
+        ):
+            lt._start_local_server()
+        assert live_process.returncode is not None
+        assert running == []
+        assert lt._server is None
+
+    def test_early_exit_is_forgotten(self) -> None:
+        """A server that exits during startup does not stay in the list."""
+        running: list[object] = []
+        lt = _bare_lt()
+        with (
+            patch(
+                "language_tool_python.server.LocalLanguageTool.from_version_name",
+                return_value=_MockLocalLTWithCmd(),
+            ),
+            patch(
+                "language_tool_python.server.psutil.Popen",
+                return_value=_MockProcess(poll_return=1),
+            ),
+            patch("language_tool_python.server._RUNNING_SERVER_PROCESSES", running),
+            pytest.raises(ServerError, match="exited early"),
+        ):
+            lt._start_local_server()
+        assert running == []
+        assert lt._server is None
+
+    def test_close_releases_a_crashed_server(self, live_process: psutil.Popen) -> None:
+        """close() forgets a server that died and closes its stdin."""
+        live_process.kill()
+        live_process.wait()
+        running: list[object] = [live_process]
+        lt = _bare_lt(_server=live_process)
+        with patch("language_tool_python.server._RUNNING_SERVER_PROCESSES", running):
+            lt.close()
+        assert running == []
+        assert lt._server is None
+        assert live_process.stdin is not None
+        assert live_process.stdin.closed
 
 
 class TestWaitForServerReady:

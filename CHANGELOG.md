@@ -7,9 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 ## [Unreleased]
 
 ### Fixed
+- Fixed local servers that are too slow to start being left running while another port is tried. They are now killed immediately.
+- Fixed resources of a crashed local server not being released by `language_tool_python.server.LanguageTool.close`.
 - Fixed local servers failing to start when a proxy that cannot reach them is configured in the environment.
 
 ### Security
+- A local server process that has already finished is no longer killed by PID, at exit or when restarting the server. The PID could have been reused by an unrelated process.
 - `language_tool_python.server.LanguageTool` no longer sends the requests for its local server, including the checked texts, through the proxy configured in the environment (e.g. `HTTP_PROXY`). Remote servers and downloads still use it.
 
 ## [4.0.0] - 2026-12-19
