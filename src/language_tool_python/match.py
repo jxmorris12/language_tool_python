@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import typing
 import unicodedata
+from bisect import bisect_left
 from collections import OrderedDict
 from collections import OrderedDict as OrderedDictType
 from functools import total_ordering
@@ -88,6 +89,36 @@ def four_byte_char_positions(text: str) -> list[int]:
     if positions:
         logger.debug("Found 4-byte encoded characters at positions: %s", positions)
     return positions
+
+
+def _to_python_index(index: int, four_byte_positions: list[int]) -> int:
+    """Convert an index received from LanguageTool to a Python string index.
+
+    LanguageTool counts 4-byte encoded characters as 2, whereas Python counts them as 1.
+
+    :param index: The index received from LanguageTool.
+    :type index: int
+    :param four_byte_positions: The positions of 4-byte encoded characters in the
+        indexed text, as returned by :func:`four_byte_char_positions`.
+    :type four_byte_positions: list[int]
+    :return: The index of the same character in the Python string.
+    :rtype: int
+    """
+    return index - bisect_left(four_byte_positions, index)
+
+
+def _count_wide_chars(text: str) -> int:
+    """Count the characters that take two columns in a terminal, such as most emoji.
+
+    Each code point is counted separately, so characters made of several code points
+    (e.g. joined emoji) are counted as wider than they are displayed.
+
+    :param text: The text to be analyzed.
+    :type text: str
+    :return: The number of wide characters.
+    :rtype: int
+    """
+    return sum(unicodedata.east_asian_width(char) in {"W", "F"} for char in text)
 
 
 def is_check_match(value: object) -> typing.TypeGuard[CheckMatch]:
@@ -217,8 +248,8 @@ class Match:  # noqa: PLW1641  # Doesn't implement hash because it's mutable
         """Initialize a Match object with the given attributes.
 
         The method processes and normalizes the attributes before storing them on the
-        object. This method adjusts the positions of 4-byte encoded characters in the
-        text to ensure the offsets of the matches are correct.
+        object. The offsets and the length received from LanguageTool are converted to
+        Python string positions, which differ after 4-byte encoded characters.
 
         :param attrib: The raw LanguageTool API match.
         :type attrib: CheckMatch
@@ -235,30 +266,28 @@ class Match:  # noqa: PLW1641  # Doesn't implement hash because it's mutable
         custom_match["rule_issue_type"] = attrib["rule"]["issueType"]
 
         # Process context.
-        custom_match["offset_in_context"] = attrib["context"]["offset"]
-        custom_match["context"] = attrib["context"]["text"]
+        context = attrib["context"]["text"]
+        custom_match["context"] = context
+        # The context can be a shortened part of the text, so it has its own positions.
+        custom_match["offset_in_context"] = _to_python_index(
+            attrib["context"]["offset"],
+            four_byte_char_positions(context),
+        )
         # Process replacements.
         custom_match["replacements"] = [r["value"] for r in attrib["replacements"]]
-        # Rename error length.
-        custom_match["error_length"] = attrib["length"]
+        # Process position. The error itself can contain 4-byte characters, so its
+        # length is computed from its converted start and end.
+        start = attrib["offset"]
+        offset = _to_python_index(start, four_byte_positions)
+        end = _to_python_index(start + attrib["length"], four_byte_positions)
+        custom_match["offset"] = offset
+        custom_match["error_length"] = end - offset
         # Normalize unicode
         custom_match["message"] = unicodedata.normalize("NFKC", attrib["message"])
         custom_match["sentence"] = attrib["sentence"]
-        # Store offset before adjusting it for 4-byte characters
-        custom_match["offset"] = attrib["offset"]
         # Store objects on self.
         for k, v in custom_match.items():
             setattr(self, k, v)
-
-        # Adjust the offset for 4-byte encoded characters because without carrying out
-        # this step, the offsets of the matches could be incorrect.
-        offset = self.offset
-        adjustment = 0
-        for pos in four_byte_positions:
-            if pos >= offset:
-                break
-            adjustment += 1
-        self.offset = offset - adjustment
 
     def _ordered_items(self) -> list[tuple[str, _MatchValue]]:
         """Return public match attributes in the documented order."""
@@ -313,6 +342,12 @@ class Match:  # noqa: PLW1641  # Doesn't implement hash because it's mutable
         The string includes the offset, error length, rule ID, message, suggestions, and
         context with a visual indicator of the error position.
 
+        .. note::
+            The width of the visual indicator is computed per code point.
+            It can be misaligned when the context contains characters made of several
+            code points, such as joined emoji, emoji with a skin tone or combining
+            accents. Only the display is affected, not the positions of the match.
+
         :return: A formatted string describing the match object.
         :rtype: str
         """
@@ -322,10 +357,11 @@ class Match:  # noqa: PLW1641  # Doesn't implement hash because it's mutable
             s += f"\nMessage: {self.message}"
         if self.replacements:
             s += f"\nSuggestion: {'; '.join(self.replacements)}"
-        s += (
-            f"\n{self.context}\n"
-            f"{' ' * self.offset_in_context + '^' * self.error_length}"
-        )
+        # Wide characters take two columns, so they need two characters in the marker.
+        before_error = self.context[: self.offset_in_context]
+        indent = self.offset_in_context + _count_wide_chars(before_error)
+        marker_length = self.error_length + _count_wide_chars(self.matched_text)
+        s += f"\n{self.context}\n{' ' * indent}{'^' * marker_length}"
         return s
 
     @property

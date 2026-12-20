@@ -196,6 +196,34 @@ def test_special_char_in_text() -> None:
         )
 
 
+def test_four_byte_char_inside_error() -> None:
+    """Test that an error containing 4-byte characters is corrected exactly.
+
+    LanguageTool counts these characters as 2, so the characters following the error
+    must not be removed with it.
+
+    :raises AssertionError: If the corrected text does not match the expected output.
+    """
+    with language_tool_python.LanguageTool("en-US") as tool:
+        text = "I like 𐐷𐐷 𐐷𐐷 a lot."
+        (match,) = tool.check(text)
+        assert match.matched_text == "𐐷𐐷 𐐷𐐷"
+        assert tool.correct(text) == "I like 𐐷𐐷 a lot."
+
+        tool.language = "fr"
+        assert tool.correct("Il a dit 😀! Voilà.") == "Il a dit 😀\u202f! Voilà."
+
+
+def test_matched_text_after_emoji() -> None:
+    """Test that the error is located in its context when an emoji precedes it.
+
+    :raises AssertionError: If the error is not located correctly.
+    """
+    with language_tool_python.LanguageTool("en-US") as tool:
+        (match,) = tool.check("😀😀 This is noot okay.")
+        assert match.matched_text == "noot"
+
+
 def test_check_with_regex() -> None:
     """Test the check_matching_regions method for selective grammar checking.
 
