@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 ## [Unreleased]
 
 ### Fixed
+- Fixed `language_tool_python.language_tag.LanguageTag` exhausting a generator (or other one-shot iterable) of supported languages during construction, which made later comparisons raise `ValueError: unsupported language` even for supported tags.
 - Fixed `correct` deleting characters after an error that contains a 4-byte character, such as an emoji. `language_tool_python.match.Match.error_length` is now a number of Python characters.
 - Fixed `language_tool_python.match.Match.offset_in_context` and `matched_text` being shifted when the context contains a 4-byte character before the error.
 - Fixed the alignment of the `^` marker in the string representation of `language_tool_python.match.Match` after wide characters, such as Chinese characters. It can still be misaligned with characters made of several code points, such as joined emoji.
