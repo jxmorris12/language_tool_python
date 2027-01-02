@@ -45,9 +45,7 @@ class LanguageTag:
         :raises ValueError: If the tag is empty or unsupported.
         """
         self.tag = tag
-        # Materialize one-shot iterables (e.g. generators): the
-        # supported languages are consulted again on every
-        # comparison, long after construction.
+        # Materialize one-shot iterables
         self.languages = tuple(languages)
         self.normalized_tag = self._normalize(tag)
 
