@@ -42,6 +42,14 @@ class TestInit:
         lt = _tag("en-US")
         assert "en-US" in lt.languages
 
+    def test_generator_languages_survive_comparisons(self) -> None:
+        """A generator of languages is not exhausted by construction."""
+        lt = LanguageTag("en-US", (language for language in _LANGS))
+        assert lt.normalized_tag == "en-US"
+        assert lt == "en-US"
+        assert lt != "en-GB"
+        assert "en-US" in lt.languages
+
 
 class TestNormalizePosix:
     """Tests for POSIX/C locale fallback behaviour."""
