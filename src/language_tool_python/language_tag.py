@@ -26,8 +26,8 @@ class LanguageTag:
     tag: str
     """The language tag to be normalized."""
 
-    languages: Iterable[str]
-    """An iterable of supported language tags."""
+    languages: tuple[str, ...]
+    """The supported language tags."""
 
     normalized_tag: str
     """The normalized language tag."""
@@ -45,7 +45,8 @@ class LanguageTag:
         :raises ValueError: If the tag is empty or unsupported.
         """
         self.tag = tag
-        self.languages = languages
+        # Materialize one-shot iterables
+        self.languages = tuple(languages)
         self.normalized_tag = self._normalize(tag)
 
     @override
